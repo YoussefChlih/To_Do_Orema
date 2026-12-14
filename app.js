@@ -1,12 +1,12 @@
 import {createClient} from '@supabase/supabase-js'
-import {createIcons,BookOpen,ArrowRight,Check,Plus,Trash2,LogOut,Timer,MessagesSquare,Trophy,Target,User,CalendarDays,ListChecks,Users,RefreshCw} from 'lucide'
+import {createIcons,BookOpen,ArrowRight,Check,Plus,Trash2,LogOut,Timer,MessagesSquare,Trophy,Target,User,CalendarDays,ListChecks,Users,RefreshCw,Eye,EyeOff} from 'lucide'
 const db=createClient(import.meta.env.DEV?location.origin:SUPABASE_URL,PUBLIC_KEY,{auth:{storageKey:'orema-'+new URL(SUPABASE_URL).hostname,flowType:'pkce'}})
 const $=s=>document.querySelector(s), root=$('main')
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const icon=n=>'<i data-lucide="'+n+'"></i>'
+const icon=n=>'<i aria-hidden="true" data-lucide="'+n+'"></i>'
 const brand='<div class="brand">'+icon('book-open')+'Orema</div>'
 const button=(action,label,css='',value='')=>`<button type="button" data-action="${action}" data-value="${esc(value)}" class="${css}">${label}</button>`
-const paint=()=>createIcons({icons:{BookOpen,ArrowRight,Check,Plus,Trash2,LogOut,Timer,MessagesSquare,Trophy,Target,User,CalendarDays,ListChecks,Users,RefreshCw}})
+const paint=()=>createIcons({icons:{BookOpen,ArrowRight,Check,Plus,Trash2,LogOut,Timer,MessagesSquare,Trophy,Target,User,CalendarDays,ListChecks,Users,RefreshCw,Eye,EyeOff}})
 let timeout
 function notify(text){clearTimeout(timeout);$('#toast').textContent=text;$('#toast').hidden=false;timeout=setTimeout(()=>$('#toast').hidden=true,6500)}
 function fail(e){notify(({'Invalid login credentials':'Email ou mot de passe incorrect.','Email not confirmed':'Confirme ton adresse email avant de te connecter.','Failed to fetch':'Connexion à Supabase impossible. Vérifie le réseau.'})[e.message]||e.message)}
@@ -17,43 +17,61 @@ const opt=(k,t,sel)=>`<option value="${esc(k)}" ${k===sel?'selected':''}>${esc(t
 const date=d=>new Date(d).toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})
 function auth(){
  const signup=mode==='signup'
- root.innerHTML=`<div class="auth"><div class="poster">${brand}<div><h1>Ton rythme.<br><span>Ton équipe.</span></h1><p>Planifie tes révisions, partage tes progrès et garde le cap avec ton groupe.</p></div>
- <svg class="art" viewBox="0 0 440 240" aria-hidden="true"><circle cx="221" cy="122" r="117" fill="#20584a"/>
- <g transform="rotate(-9 215 132)"><rect x="70" y="60" width="300" height="170" rx="19" fill="#90be94"/><rect x="70" y="48" width="300" height="170" rx="19" fill="#fdf9e9"/>
- <path d="M97 88h190M97 136h227M97 184h156" stroke="#cbdbcb" stroke-width="12" stroke-linecap="round"/>
- <path d="M97 88h102M97 136h161M97 184h55" stroke="#1a6957" stroke-width="12" stroke-linecap="round"/></g>
- <circle cx="346" cy="58" r="47" fill="#c3fa99"/><path d="M324 59l15 15 30-35" stroke="#103f37" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
- <path d="M53 16Q56 59 95 60Q56 63 53 105Q49 64 11 60Q50 57 53 16" fill="#ffaf76"/><circle cx="395" cy="183" r="12" fill="#ffaf76"/></svg></div>
- <div class="login"><h1>${signup?'Créer un compte':'Connexion'}</h1><p>${signup?'Rejoins ton groupe de révision.':'Retrouve ton espace de révision.'}</p>
- <form id="auth">${signup?'<label>Prénom ou pseudo<input name="name" required maxlength="60" autocomplete="nickname"></label>':''}
- <label>Adresse email<input name="email" type="email" autocomplete="email" required placeholder="toi@universite.ma"></label>
- <label>Mot de passe<input type="password" name="password" required minlength="8" autocomplete="${signup?'new':'current'}-password" placeholder="8 caractères minimum"></label>
+ const email=$('#auth [name=email]')?.value||''
+ root.innerHTML=`<div class="auth"><section class="access">${brand}
+ <div class="login">
+ <h1 tabindex="-1">${signup?'Créer mon compte':'Connexion'}</h1>
+ <p>${signup?'Organise tes révisions avec ton groupe.':'Retrouve tes tâches et ton groupe de révision.'}</p>
+ <form id="auth">
+ ${signup?'<label>Prénom ou pseudo<input name="name" required maxlength="60" autocomplete="nickname"></label>':''}
+ <label>Adresse e-mail<input name="email" type="email" autocomplete="email" required placeholder="prenom@universite.ma" value="${esc(email)}"></label>
+ <div><label for="password">Mot de passe</label><div class="secret"><input type="password" id="password" name="password" required minlength="8" autocomplete="${signup?'new':'current'}-password" placeholder="${signup?'8 caractères minimum':'Ton mot de passe'}">
+ <button type="button" data-action="reveal" aria-label="Afficher le mot de passe">${icon('eye')}</button></div></div>
  <button class="primary">${signup?'Créer mon compte':'Se connecter'} ${icon('arrow-right')}</button></form>
- <div class="sep">ou</div><button class="full" data-action="google" ${google?'':'disabled'}>Continuer avec Google</button>
- ${google?'':'<small class="center">Google est indisponible pour le moment.</small>'}
- <div class="row center">${signup?'Déjà inscrit ?':'Nouveau sur Orema ?'} ${button('mode',signup?'Se connecter':'Créer un compte','link')}</div></div></div>`
+ <div id="oauth" ${google?'':'hidden'}><div class="sep">ou</div><button class="full" data-action="google">Continuer avec Google</button></div>
+ <div class="row center">${signup?'Déjà inscrit ?':'Pas encore de compte ?'} ${button('mode',signup?'Se connecter':'Créer un compte','link')}</div></div>
+ </section><div class="poster" aria-hidden="true"></div></div>`
  paint()
 }
+document.onkeydown=e=>{if(e.key==='Escape'&&$('nav.open')){$('.menu').click();$('.menu').focus()}}
 const pages={tasks:['list-checks','Révisions'],shared:['users','Groupe'],chat:['messages-square','Discussions'],rank:['trophy','Classement'],challenges:['target','Défis'],focus:['timer','Focus'],profile:['user','Profil']}
 const statuses={todo:'À faire',doing:'En cours',waiting:'En attente',done:'Terminée'}
 const xp={easy:5,medium:15,hard:30,major:50}
 const options=(map,sel)=>Object.entries(map).map(([k,v])=>opt(k,v,sel)).join('')
 function list(rows){return rows.map(t=>{
  const own=t.owner_id===me.id,done=t.status==='done',late=!done&&Date.parse(t.due_at)<Date.now()
- return `<div class="item row"><div class="grow"><b>${esc(t.title)}</b><small>${esc(t.subject)} · ${date(t.due_at)} ${late?'· En retard':''}</small><small>${own?(t.shared?'Partagée':'Privée'):names(t.owner_id)} ${t.created_by!==t.owner_id?'· Assignée':''}</small>${t.description?'<p>'+esc(t.description)+'</p>':''}</div><span class="pill">${xp[t.difficulty]} XP</span>
- ${own?`<select style="width:auto" aria-label="Statut" data-id="${t.id}">${options(statuses,t.status)}</select>${!done&&t.created_by===me.id?button('remove',icon('trash-2')+' Supprimer','link',t.id):''}`:statuses[t.status]}</div>`
+ return `<div class="item row task ${done?'finished':''}"><div class="grow"><b>${esc(t.title)}</b><small>${esc(t.subject)} · ${date(t.due_at)} à ${new Date(t.due_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} ${late?'<strong> En retard</strong>':''} ${t.priority==='high'?'· Prioritaire':''}</small><small>${own?(t.shared?'Partagée':'Privée'):names(t.owner_id)} ${t.created_by!==t.owner_id?'· Assignée':''}</small>${t.description?'<p>'+esc(t.description)+'</p>':''}</div><span class="pill">${xp[t.difficulty]} XP</span>
+ ${own?`<select style="width:auto" aria-label="Statut de ${esc(t.title)}" data-id="${t.id}">${options(statuses,t.status)}</select>${!done&&t.created_by===me.id?button('remove',icon('trash-2')+' Supprimer','link',t.id):''}`:statuses[t.status]}</div>`
 }).join('')||'<p>Aucune tâche dans cette liste.</p>'}
+let query='',filter='all',confirmation=''
+function filteredList(){
+ const matches=tasks.filter(t=>t.owner_id===me.id &&
+ (filter==='all'||(filter==='done'?t.status==='done':t.status!=='done'&&(filter==='open'||Date.parse(t.due_at)<Date.now()))) &&
+ (t.title+' '+t.subject).toLocaleLowerCase('fr').includes(query.trim().toLocaleLowerCase('fr')))
+ if(!matches.length)return '<p class="empty">Aucune tâche ne correspond à ces critères.</p>'+button('clear','Réinitialiser les filtres','link')
+ if(view==='list')return list(matches)
+ const groups=Object.groupBy(matches,t=>view==='board'?statuses[t.status]:date(t.due_at))
+ return Object.entries(groups).map(([key,items])=>'<h3>'+key+'</h3>'+list(items)).join('')
+}
 function dashboard(){
  const mine=tasks.filter(t=>t.owner_id===me.id),done=mine.filter(t=>t.status==='done').length
- return `<section class="hero"><small>MON ESPACE</small><h1>Bonjour, ${names(me.id)}</h1>${done} / ${mine.length} tâches terminées<br><progress value="${done}" max="${mine.length||1}"></progress></section>
- <div class="grid"><article><div class="row spread"><h2>Mes tâches</h2><select id="view" style="width:auto">${options({list:'Par échéance',board:'Par statut',calendar:'Par jour'},view)}</select></div>
- ${view==='list'?list(mine):[...new Set(mine.map(t=>view==='board'?statuses[t.status]:date(t.due_at)))].map(k=>'<h3>'+k+'</h3>'+list(mine.filter(t=>(view==='board'?statuses[t.status]:date(t.due_at))===k))).join('')||'Aucune tâche'}</article>
- <article><h2>Nouvelle tâche</h2><form id="add"><input name="title" placeholder="Que veux-tu réviser ?" maxlength="150" required><input name="subject" placeholder="Module" maxlength="80" required>
+ const late=mine.filter(t=>t.status!=='done'&&Date.parse(t.due_at)<Date.now()).length
+ return `<div class="row spread title"><h1>Mes révisions</h1>${button('new',icon('plus')+'Nouvelle tâche','primary')}</div>
+ <div role="status" class="success">${confirmation}</div><section class="hero"><div><b>${done} sur ${mine.length}</b> tâches terminées
+ <progress aria-label="Tâches terminées" value="${done}" max="${mine.length||1}"></progress>
+ <div>${late?button('late',late+' en retard','late'):'Aucun retard'}</div></div>
+ ${button('page',icon('timer')+'Focus · 25 min','focusGo','focus')}</section>
+ <article>${mine.length?`<div class="tools row"><label class="grow">Rechercher<input id="query" type="search" placeholder="Tâche ou module" value="${esc(query)}"></label>
+ <label>Filtrer<select id="filter">${options({all:'Toutes',open:'À terminer',late:'En retard',done:'Terminées'},filter)}</select></label>
+ <label>Regrouper<select id="view">${options({list:'Par échéance',board:'Par statut',calendar:'Par jour'},view)}</select></label></div>
+ <div id="rows">${filteredList()}</div>`:'<div class="empty"><h2>Ta liste est vide</h2><p>Ajoute une première tâche avec son module et une échéance.</p>'+button('new','Ajouter une tâche','primary')+'</div>'}</article>
+ <dialog aria-labelledby="addTitle"><div class="row spread"><h2 id="addTitle">Nouvelle tâche</h2>${button('close','Fermer','link')}</div>
+<form id="add"><label>Tâche<input autofocus name="title" placeholder="Que veux-tu réviser ?" maxlength="150" required></label><label>Module<input name="subject" placeholder="Ex. Trade Finance" maxlength="80" required></label>
  <label>Échéance<input type="datetime-local" name="due_at" required value="${new Date().toLocaleDateString('sv-SE')}T23:59"></label>
  <label>Difficulté<select name="difficulty">${options({easy:'Facile · 5 XP',medium:'Moyenne · 15 XP',hard:'Difficile · 30 XP',major:'Objectif majeur · 50 XP'},'medium')}</select></label>
- <details><summary>Détails et priorité</summary><textarea name="description" placeholder="Notes"></textarea><select name="priority">${options({low:'Basse',normal:'Normale',high:'Haute'},'normal')}</select></details>
+ <details><summary>Détails et priorité</summary><label>Notes<textarea name="description" placeholder="Notes"></textarea></label><label>Priorité<select name="priority">${options({low:'Basse',normal:'Normale',high:'Haute'},'normal')}</select></label></details>
  ${role==='member'?'':'<label>Attribuer à<select name="owner_id">'+profiles.map(p=>opt(p.id,p.display_name,me.id)).join('')+'</select></label>'}
- <label class="row"><input type="checkbox" name="shared"> Partager avec le groupe</label><button class="primary">${icon('plus')} Ajouter</button></form></article></div>`
+ <label class="row"><input type="checkbox" name="shared"> Partager avec le groupe</label><button class="primary">${icon('plus')} Ajouter</button></form></dialog>`
 }
 
 async function thread(){
@@ -96,8 +114,19 @@ async function render(){
  html=`<div class="grid"><article><h2>Mon profil · ${esc(role)}</h2><form id="profile"><label>Pseudo<input name="display_name" value="${names(user)}" maxlength="60" required></label><label>Bio<textarea name="bio" maxlength="500">${esc(profile?.bio)}</textarea></label><button class="primary">Enregistrer</button></form></article><article><h2>Notifications</h2>${notes.map(n=>'<p>'+esc(n.body)+'</p>').join('')||'Aucune notification.'}</article></div>`
  }
  if(id!==version)return
- root.innerHTML=`<div class="shell"><header class="row spread">${brand}<span class="pill">${all.find(r=>r.member_id===user)?.xp||0} XP</span>${button('logout',icon('log-out')+' Déconnexion')}</header><nav>${Object.entries(pages).map(([k,[i,n]])=>button('page',icon(i)+n,page===k?'selected':'',k)).join('')}</nav>${html}</div>`
- paint();tick()
+ const nav=Object.entries(pages).map(([k,[i,n]])=>button('page',icon(i)+n,page===k?'selected':'',k)).join('')
+ root.innerHTML=`<div class="shell"><aside><header class="row spread">${brand}<button type="button" class="menu" data-action="menu" aria-expanded="false" aria-controls="navigation">Menu</button></header>
+ <nav id="navigation" aria-label="Navigation principale">${nav}${button('logout',icon('log-out')+'Déconnexion','exit')}</nav></aside>
+ <div class="workspace"><div class="row spread account"><b>${names(user)}</b><span class="pill">${all.find(r=>r.member_id===user)?.xp||0} XP</span></div>
+ <section id="content" tabindex="-1" aria-label="${pages[page][1]}">${html}</section></div></div>`
+ $('nav .selected')?.setAttribute('aria-current','page')
+ for(const field of root.querySelectorAll('input,textarea,select')){
+   if(field.labels.length||field.hasAttribute('aria-label'))continue
+   const text=field.placeholder||({period:'Période',kind:'Type de défi',goal:'Objectif'})[field.id||field.name]
+   if(text){const label=document.createElement('label');label.textContent=text;label.className=field.className;field.before(label);label.append(field)}
+ }
+ confirmation='';paint();tick()
+ $('#content').focus({preventScroll:true})
  if(page==='chat'){
  if(!import.meta.env.DEV)stream=db.channel('salon-'+id).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'channel=eq.'+room},()=>thread().catch(fail)).subscribe()
  await thread()
@@ -115,7 +144,7 @@ async function submit(form){
  if(form.id==='add'){
  b.shared=!!b.shared;b.due_at=new Date(b.due_at).toISOString()
  if(b.owner_id&&b.owner_id!==me.id)b.shared=false
- await get(db.from('tasks').insert(b))
+ await get(db.from('tasks').insert(b));query='';filter='all';$('dialog').close();confirmation='Tâche ajoutée'
  }
  if(form.id==='message'){await get(db.from('messages').insert({...b,channel:room}));form.reset();return thread()}
  if(form.id==='profile')await get(db.from('profiles').update(b).eq('id',me.id))
@@ -124,36 +153,52 @@ async function submit(form){
  await render()
 }
 async function action(a,v){
- if(a==='mode'){mode=mode==='login'?'signup':'login';return auth()}
+ if(a==='menu'){
+  const nav=$('nav');const expanded=nav.classList.toggle('open')
+  $('.menu').setAttribute('aria-expanded',expanded);return
+ }
+ if(a==='reveal'){
+  const field=$('#password'),show=field.type==='password',btn=$('[data-action=reveal]')
+  field.type=show?'text':'password';btn.innerHTML=icon(show?'eye-off':'eye')
+  btn.setAttribute('aria-label',(show?'Masquer':'Afficher')+' le mot de passe');paint();return
+ }
+ if(a==='new'){ $('.success').textContent='';return $('dialog').showModal() }
+ if(a==='close')return $('dialog').close()
+ if(a==='clear'||a==='late'){
+  query='';filter=a==='late'?'late':'all'
+  $('#query').value=query;$('#filter').value=filter;$('#rows').innerHTML=filteredList();paint();$('#filter').focus();return
+ }
+ if(a==='mode'){mode=mode==='login'?'signup':'login';auth();$('.login h1').focus();return}
  if(a==='google'){
  const {url}=await get(db.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+'/',skipBrowserRedirect:true}}))
  const target=new URL(url);location.assign(SUPABASE_URL+target.pathname+target.search);return
 }
  if(a==='logout')return get(db.auth.signOut({scope:'local'}))
- if(a==='page')page=v
+ if(a==='page'){page=v;window.scrollTo(0,0)}
  if(a==='room')room=v
- if(a==='remove'&&confirm('Supprimer cette tâche ?'))await get(db.from('tasks').delete().eq('id',v))
+ if(a==='remove'){if(!confirm('Supprimer cette tâche ?'))return;await get(db.from('tasks').delete().eq('id',v));confirmation='Tâche supprimée'}
  if(a==='join')await get(db.from('participants').insert({challenge_id:v}))
  if(a==='leave')await get(db.from('participants').delete().eq('challenge_id',v).eq('user_id',me.id))
  if(a==='stop')await get(db.from('focus_sessions').update({finished_at:new Date().toISOString()}).eq('id',v))
  await render()
 }
-document.onsubmit=e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;submit(e.target).catch(fail).finally(()=>b.disabled=false)}
+document.onsubmit=e=>{e.preventDefault();const b=e.submitter||e.target.querySelector('button:not([type=button])');b.disabled=true;submit(e.target).catch(err=>{const f=e.target;let error=f.querySelector('[role=alert]');if(!error){error=document.createElement('div');error.id='formError';error.setAttribute('role','alert');f.prepend(error);f.setAttribute('aria-describedby',error.id);if(f.id==='auth')$('#password').setAttribute('aria-describedby',error.id)}fail(err);error.textContent=$('#toast').textContent;$('#toast').hidden=true}).finally(()=>b.disabled=false)}
 document.onclick=e=>{const b=e.target.closest('[data-action]');if(b)action(b.dataset.action,b.dataset.value).catch(fail)}
+document.oninput=e=>{if(e.target.id==='query'){query=e.target.value;$('#rows').innerHTML=filteredList();paint()}}
 document.onchange=async e=>{
  const t=e.target;if(t.tagName!=='SELECT')return
  try{
- if(t.id==='view')view=t.value
+ if(t.id==='view'||t.id==='filter'){if(t.id==='view')view=t.value;else filter=t.value;$('#rows').innerHTML=filteredList();paint();return}
  else if(t.id==='period')period=t.value
  else if(t.dataset.id)await get(db.from('tasks').update({status:t.value}).eq('id',t.dataset.id).select('id').single())
  else return
  }catch(err){fail(err)}
- render().catch(fail)
+ render().then(()=>{if(t.dataset.id)document.querySelector('[data-id="'+CSS.escape(t.dataset.id)+'"]')?.focus();else if(t.id)document.getElementById(t.id)?.focus()}).catch(fail)
 }
-fetch((import.meta.env.DEV?location.origin:SUPABASE_URL)+'/auth/v1/settings',{headers:{apikey:PUBLIC_KEY}}).then(r=>r.json()).then(s=>{google=!!s.external?.google;const b=$('[data-action="google"]');if(b&&google){b.disabled=false;b.nextElementSibling?.remove()}}).catch(()=>{})
+fetch((import.meta.env.DEV?location.origin:SUPABASE_URL)+'/auth/v1/settings',{headers:{apikey:PUBLIC_KEY}}).then(r=>r.json()).then(s=>{google=!!s.external?.google;const b=$('[data-action="google"]');if(b&&google)$('#oauth').hidden=false}).catch(()=>{})
 db.auth.onAuthStateChange((event,session)=>{
  if(event!=='INITIAL_SESSION'&&me?.id===session?.user?.id)return
- me=session?.user;page='tasks'
+ me=session?.user;page='tasks';query='';filter='all';room='general'
  if(!me&&stream){db.removeChannel(stream);stream=null}
  setTimeout(()=>render().catch(e=>{root.innerHTML='<article>Chargement impossible.'+button('page','Réessayer','','tasks')+button('logout','Déconnexion')+'</article>';fail(e)}),0)
 })
