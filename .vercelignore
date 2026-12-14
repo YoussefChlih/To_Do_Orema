@@ -1,0 +1,7 @@
+.env
+.env.*
+*.sql
+supabase/
+local.json*
+test-*.json
+*.zip
