@@ -219,10 +219,8 @@ applyLanguageAndTheme(store.language, store.theme, store.accent);
 
 checkGoogleProvider().then((enabled) => {
   setState({ googleEnabled: enabled });
-  if (!store.user) {
-    renderAuthView(root);
-    hydrateIcons();
-  }
+  const google = root.querySelector('#btn-google-auth');
+  if (google) google.hidden = !enabled || !root.querySelector('#auth-pass');
 });
 
 db.auth.onAuthStateChange((event, session) => {

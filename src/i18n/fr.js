@@ -1,4 +1,7 @@
 export default {
+  showPassword: 'Afficher',
+  hidePassword: 'Masquer',
+  unfinished: 'À terminer',
   appName: 'Orema',
   tagline: 'Ton rythme. Ton équipe.',
   authSubtitle: 'Transforme ta motivation en discipline académique durable.',

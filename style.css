@@ -2,3 +2,27 @@
 @import './src/styles/base.css';
 @import './src/styles/layout.css';
 @import './src/styles/components.css';
+
+/* Study illustration and keyboard controls shared by the three locales. */
+.auth-layout { grid-template-columns: 1fr 1fr; max-width: 1440px; }
+.auth-hero { grid-column: 2; grid-row: 1; background: #252253 url('./study.svg') center / contain no-repeat; }
+.auth-panel { grid-column: 1; grid-row: 1; background: transparent; border: 0; }
+.auth-panel > .spread:first-child { margin-bottom: 24px; }
+.auth-panel h1 { font: 400 clamp(2rem,4vw,3rem)/1.2 Georgia,serif; }
+:lang(ar) .auth-panel h1 { font-family: var(--font-arabic); }
+.auth-panel .btn, .auth-panel .input { min-height: 44px; }
+.auth-panel [hidden], #auth-error:empty { display: none; }
+#auth-error { color: var(--text); border-inline-start: 3px solid var(--danger); padding-inline: 10px; }
+.password-wrap { position: relative; }
+.password-wrap input { padding-inline-end: 96px; }
+#reveal { position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%); }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.task-item { flex-wrap: wrap; overflow-wrap: anywhere; }
+@media (max-width: 960px) {
+  .auth-layout { grid-template-columns: minmax(0,1fr); }
+  .auth-hero { display: none; }
+  .auth-panel { padding: 18px; min-width: 0; }
+  .auth-panel .brand-mark { background: #252253 url('./study.svg') center / cover; width: 52px; height: 52px; }
+  .auth-panel .brand-mark > * { display: none; }
+  .auth-panel .spread { flex-wrap: wrap; }
+}

@@ -1,7 +1,7 @@
 import { store, setState } from '../../state/store.js';
 import { t } from '../../i18n/index.js';
 import { esc, showToast, formatError } from '../../utils/dom.js';
-import { formatDate, isDueToday, isOverdue } from '../../utils/date.js';
+import { formatDateTime, isDueToday, isOverdue } from '../../utils/date.js';
 import { TASK_XP } from '../../utils/scoring.js';
 import { updateTask, updateTaskStatus, deleteTask } from '../../services/supabase/tasks.js';
 import { openTaskModal } from './TaskEditorModal.js';
@@ -14,7 +14,8 @@ export function renderTasksView(slot, { onRefresh }) {
   const myTasks = store.tasks.filter((tk) => tk.owner_id === userId);
   let filtered = myTasks;
 
-  if (view === 'today') filtered = myTasks.filter((tk) => isDueToday(tk));
+  if (view === 'unfinished') filtered = myTasks.filter((tk) => tk.status !== 'done');
+  else if (view === 'today') filtered = myTasks.filter((tk) => isDueToday(tk));
   else if (view === 'upcoming') filtered = myTasks.filter((tk) => tk.status !== 'done' && !isOverdue(tk));
   else if (view === 'completed') filtered = myTasks.filter((tk) => tk.status === 'done');
   else if (view === 'overdue') filtered = myTasks.filter((tk) => isOverdue(tk));
@@ -30,7 +31,7 @@ export function renderTasksView(slot, { onRefresh }) {
   }
 
   const subjects = [...new Set(myTasks.map((tk) => tk.subject).filter(Boolean))];
-  const views = ['list', 'today', 'upcoming', 'overdue', 'completed', 'shared'];
+  const views = ['list', 'unfinished', 'today', 'upcoming', 'overdue', 'completed', 'shared'];
 
   slot.innerHTML = `
     <div class="spread">
@@ -49,8 +50,8 @@ export function renderTasksView(slot, { onRefresh }) {
       ${views
         .map(
           (v) => `
-        <button type="button" class="btn btn-sm ${view === v ? 'btn-primary' : ''}" data-task-view="${v}">
-          ${esc(t('views.' + v))}
+        <button type="button" class="btn btn-sm ${view === v ? 'btn-primary' : ''}" aria-pressed="${view === v}" data-task-view="${v}">
+          ${esc(t(v === 'unfinished' ? v : 'views.' + v))}
         </button>`
         )
         .join('')}
@@ -90,7 +91,7 @@ export function renderTasksView(slot, { onRefresh }) {
                     ${tk.shared ? '<span class="pill">Partagée</span>' : ''}
                   </div>
                   <small>
-                    Échéance : ${formatDate(tk.due_at, store.language)}
+                    Échéance : ${formatDateTime(tk.due_at, store.language)}
                     ${tk.estimated_minutes ? ` · ${tk.estimated_minutes} min` : ''}
                     ${!own ? ` · ${esc(ownerName)}` : ''}
                   </small>
@@ -116,7 +117,7 @@ export function renderTasksView(slot, { onRefresh }) {
                   <span class="pill">${TASK_XP[tk.difficulty] || 15} XP</span>
                   ${
                     own
-                      ? `<select class="select" style="width:auto;padding:5px 8px" data-status-id="${tk.id}" aria-label="Statut">
+                      ? `<select class="select" style="width:auto;padding:5px 8px" data-status-id="${tk.id}" aria-label="${esc(tk.title)} — ${esc(t('statuses.' + tk.status))}">
                           ${['todo', 'doing', 'waiting', 'done']
                             .map((s) => `<option value="${s}" ${tk.status === s ? 'selected' : ''}>${esc(t('statuses.' + s))}</option>`)
                             .join('')}

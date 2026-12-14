@@ -1,4 +1,7 @@
 export default {
+  showPassword: 'إظهار',
+  hidePassword: 'إخفاء',
+  unfinished: 'غير مكتملة',
   appName: 'أوريما',
   tagline: 'إيقاعك. فريقك.',
   authSubtitle: 'حوّل حماسك الفردي إلى انضباط أكاديمي مستدام.',
