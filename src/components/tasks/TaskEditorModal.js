@@ -121,7 +121,15 @@ export function openTaskModal({ task = null, defaultDueAt = null, onSaved } = {}
 
   document.body.appendChild(backdrop);
 
-  const close = () => backdrop.remove();
+  const trigger = document.activeElement;
+  const close = () => {
+    backdrop.remove();
+    if (trigger?.isConnected) trigger.focus({preventScroll:true});
+  };
+  backdrop.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') close();
+  });
+  backdrop.querySelector('#close-task-modal').focus();
   backdrop.querySelector('#close-task-modal').onclick = close;
   backdrop.querySelector('#cancel-task-modal').onclick = close;
   backdrop.addEventListener('click', (e) => {

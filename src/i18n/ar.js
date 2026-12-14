@@ -1,4 +1,5 @@
 export default {
+  closeMenu: 'إغلاق القائمة',
   showPassword: 'إظهار',
   hidePassword: 'إخفاء',
   unfinished: 'غير مكتملة',
