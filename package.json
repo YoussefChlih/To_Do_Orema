@@ -6,14 +6,25 @@
     "dev": "node server.mjs",
     "build": "vite build",
     "test": "node supabase/tests/rls.mjs",
+    "test:unit": "vitest run",
     "postbuild": "node -e \"require('node:fs').copyFileSync('LICENSE','dist/LICENSE.txt')\""
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@fullcalendar/core": "^6.1.22",
+    "@fullcalendar/daygrid": "^6.1.22",
+    "@fullcalendar/interaction": "^6.1.22",
+    "@fullcalendar/list": "^6.1.22",
+    "@fullcalendar/timegrid": "^6.1.22",
     "@supabase/supabase-js": "^2.120.0",
+    "chart.js": "^4.6.3",
     "lucide": "^1.91.0",
     "playwright-core": "^1.66.0",
+    "sortablejs": "^1.15.7",
     "vite": "^8.4.3"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
 }
