@@ -1,4 +1,5 @@
 export default {
+  closeMenu: 'Close menu',
   showPassword: 'Show',
   hidePassword: 'Hide',
   unfinished: 'Unfinished',

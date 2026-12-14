@@ -72,6 +72,7 @@ export function renderCalendarView(slot, { onRefresh }) {
 
   calendarInstance = new Calendar(calEl, {
     plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
+    height: 'auto',
     initialView: window.innerWidth < 768 ? 'listWeek' : 'dayGridMonth',
     locale: store.language === 'ar' ? 'ar' : store.language === 'en' ? 'en' : 'fr',
     direction: store.language === 'ar' ? 'rtl' : 'ltr',
