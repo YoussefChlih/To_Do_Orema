@@ -352,3 +352,16 @@
     grid-template-columns: repeat(4, minmax(240px, 80vw));
   }
 }
+
+/* Task schedule */
+.duration-options { gap: 6px; }
+.duration-options .btn { flex: 1; min-height: 40px; padding: 6px; white-space: nowrap; }
+.duration-options [aria-pressed="true"] { background: var(--primary); color: var(--primary-text); }
+#schedule-note { align-self: center; line-height: 1.45; }
+#task-modal-form .grid-2 { align-items: start; }
+#task-modal-form .field { grid-template-columns: minmax(0, 1fr); }
+#task-modal-form input[type="datetime-local"] { max-width: 100%; padding-inline: 6px; }
+@media(max-width:768px) {
+  #task-modal-form .grid-2 { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .duration-options .btn { min-height: 44px; }
+}
