@@ -1,1 +1,580 @@
-import './src/main.js';
+import "@fontsource-variable/vazirmatn";
+import "./style.css";
+import {
+  createIcons,
+  Sunrise,
+  Sun,
+  Moon,
+  BookOpen,
+  BookOpenText,
+  GraduationCap,
+  Sunset,
+  Stars,
+  MoonStar,
+  ListChecks,
+  Settings2,
+  Trophy,
+  ShieldCheck,
+  Check,
+  Plus,
+  Pencil,
+  Trash2,
+  LogOut,
+  Flower2,
+  Mountain,
+  Medal,
+  X,
+  Sparkles,
+  CalendarDays,
+  Quote,
+  Star,
+  LockKeyhole,
+  RefreshCw,
+} from "lucide";
+import { db, unwrap } from "./src/services/supabase/client.js";
+import {
+  signInWithEmail,
+  signUpWithEmail,
+  signInWithGoogle,
+  signOutLocal,
+  checkGoogleProvider,
+  sendPasswordReset,
+  updatePassword,
+} from "./src/services/supabase/auth.js";
+import { chapters, parsePassage, suggest } from "./src/passage.js";
+const $ = (s) => document.querySelector(s),
+  main = $("main"),
+  modal = $("dialog"),
+  nav = $("nav"),
+  root = document.documentElement;
+const esc = (x) =>
+  String(x ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll(">", "&gt;");
+const icon = (name) =>
+  ' <i data-lucide="' + name + '" aria-hidden="true"></i> ';
+const paint = () =>
+  createIcons({
+    icons: {
+      Sunrise,
+      Sun,
+      Moon,
+      BookOpen,
+      BookOpenText,
+      GraduationCap,
+      Sunset,
+      Stars,
+      MoonStar,
+      ListChecks,
+      Settings2,
+      Trophy,
+      ShieldCheck,
+      Check,
+      Plus,
+      Pencil,
+      Trash2,
+      LogOut,
+      Flower2,
+      Mountain,
+      Medal,
+      X,
+      Sparkles,
+      CalendarDays,
+      Quote,
+      Star,
+      LockKeyhole,
+      RefreshCw,
+    },
+  });
+const num = (n) => Number(n).toLocaleString("ar-EG");
+const btn = (act, text, ico = "", cl = "") =>
+  `<button type="button" class="${cl}" data-act="${act}" aria-label="${text}">${ico ? icon(ico) : ""}${cl.includes("round") ? "" : text}</button>`;
+let data,
+  page = "tasks",
+  busy = false,
+  google = false,
+  hadith,
+  account = "",
+  epoch = 0,
+  notice,
+  mode = "login";
+const staff = () => ["admin", "superadmin"].includes(data?.role);
+const owner = () => data?.role === "superadmin";
+function toast(text) {
+  const el = $("#toast");
+  el.textContent = text;
+  clearTimeout(notice);
+  notice = setTimeout(() => (el.textContent = ""), 4500);
+}
+function tools() {
+  root.dataset.theme = localStorage.theme || "light";
+  root.dataset.style = localStorage.styleChoice || "classic";
+  const dark = root.dataset.theme === "dark";
+  $("#tools").innerHTML =
+    btn(
+      "theme",
+      dark ? "الوضع النهاري" : "الوضع الليلي",
+      dark ? "sun" : "moon",
+      "round",
+    ) + btn("settings", "الإعدادات", "settings-2", "round");
+  paint();
+}
+function open(title, content) {
+  modal.innerHTML = `<div class="line"><h2 id="modalTitle">${title}</h2>${btn("close", "إغلاق", "x", "round")}</div>${content}<p class="error" role="alert"></p>`;
+  paint();
+  if (!modal.open) modal.showModal();
+  modal.querySelector("input")?.focus();
+}
+function stylePicker() {
+  const flower = root.dataset.style === "flower";
+  return (
+    '<div class="styles">' +
+    btn("classic", "للشباب", "mountain", !flower ? "picked" : "") +
+    btn("flower", "للفتيات", "flower-2", flower ? "picked" : "") +
+    "</div>"
+  );
+}
+function settings() {
+  open(
+    "المظهر والحساب",
+    `<p>اختر الطابع الذي تفضّله على هذا الجهاز</p>${stylePicker()}
+ ${account ? "<hr>" + btn("out", "تسجيل الخروج", "log-out", "wide") : ""}`,
+  );
+}
+function auth(next = "login") {
+  mode = next;
+  nav.innerHTML = "";
+  const signup = mode === "signup",
+    reset = mode === "reset",
+    change = mode === "change";
+  main.innerHTML = `<section class="login card">
+ <div class="scene"><span>أوريما الرباط</span><h1>${root.dataset.style === "flower" ? "أهلًا بكِ" : "أهلًا بك"}</h1><p>خطوة صغيرة كل يوم</p></div>
+ <form id="auth">
+ ${reset || change ? "<h2>كلمة مرور جديدة</h2>" : '<div class="tabs">' + btn("login", "دخول", "", signup ? "" : "active") + btn("signup", "حساب جديد", "", signup ? "active" : "") + "</div>"}
+ ${signup ? '<label>الاسم<input name="name" required maxlength="60" autocomplete="name"></label>' + stylePicker() : ""}
+ ${change ? "" : '<label>البريد الإلكتروني<input type="email" name="email" required dir="ltr" autocomplete="email"></label>'}
+ ${reset ? "" : `<label>كلمة المرور<input type="password" dir="ltr" name="password" required minlength="6" autocomplete="${signup || change ? "new" : "current"}"></label>`}
+ ${mode === "login" ? btn("reset", "نسيت كلمة المرور؟", "", "link") : ""}
+ <button class="primary wide">${signup ? "إنشاء حساب" : reset ? "إرسال رابط التغيير" : change ? "حفظ كلمة المرور" : "تسجيل الدخول"}</button>
+ ${reset ? btn("login", "العودة للدخول", "", "wide") : ""}
+ ${!reset && !change ? btn("google", "المتابعة عبر جوجل", "", "wide google" + (google ? "" : " hidden")) : ""}
+ <div role="alert" class="error"></div>
+ </form></section>`;
+  paint();
+}
+async function api(passage) {
+  const session = (await db.auth.getSession()).data.session;
+  if (!session) throw Error("سجّل الدخول من جديد");
+  const r = await fetch("/api/daily", {
+    method: passage ? "POST" : "GET",
+    headers: {
+      Authorization: "Bearer " + session.access_token,
+      "Content-Type": "application/json",
+    },
+    body: passage ? JSON.stringify({ passage }) : undefined,
+    signal: AbortSignal.timeout(65000),
+  });
+  const result = await r.json();
+  if (!r.ok) throw Error(result.error);
+  return result;
+}
+function quote() {
+  const area = $("#quote");
+  if (!area) return;
+  area.innerHTML =
+    icon("quote") +
+    "<h3>حديث اليوم</h3>" +
+    (hadith === false
+      ? btn("retry", "إعادة تحميل الحديث", "refresh-cw", "link")
+      : hadith
+        ? `<p>${esc(hadith.text)}</p><small>الأربعون النووية · الحديث ${num(hadith.number)}</small>`
+        : "<p>جارٍ التحميل…</p>");
+  paint();
+}
+async function fetchQuote() {
+  const day = data.day;
+  try {
+    hadith = await api();
+  } catch {
+    hadith = false;
+  }
+  if (data?.day === day) quote();
+}
+async function sync(op = "state", args = {}) {
+  if (busy) return false;
+  busy = true;
+  const ver = epoch,
+    old = data?.day;
+  main.setAttribute("aria-busy", "true");
+  try {
+    const next = await unwrap(
+      db.rpc("daily_app", { op, args: { day: old, ...args } }),
+    );
+    if (epoch !== ver) return false;
+    data = next;
+    if (old !== data.day) {
+      hadith = null;
+      modal.close();
+      fetchQuote();
+    }
+    if (!staff() && page === "admin") page = "tasks";
+    render();
+    return true;
+  } catch (e) {
+    if (epoch !== ver) return false;
+    const msg =
+      e.message === "stale_day"
+        ? "بدأ يوم جديد، حدّث القائمة"
+        : e.code === "23505"
+          ? "هذه المهمة موجودة بالفعل"
+          : e.code === "PGRST202"
+            ? "قاعدة بيانات المهام اليومية غير مفعّلة بعد."
+            : "تعذّر حفظ التغييرات أو تحميل البيانات. تحقّق من الاتصال والصلاحيات.";
+    if (!data)
+      main.innerHTML =
+        '<section class="card"><p>' +
+        msg +
+        "</p>" +
+        btn("refresh", "إعادة المحاولة") +
+        "</section>";
+    else if (modal.open) modal.querySelector(".error").textContent = msg;
+    else toast(msg);
+    if (e.message === "stale_day") setTimeout(() => sync(), 0);
+  } finally {
+    busy = false;
+    main.removeAttribute("aria-busy");
+  }
+}
+const icons = [
+  "sunrise",
+  "book-open",
+  "sun",
+  "book-open-text",
+  "graduation-cap",
+  "stars",
+  "sunset",
+  "moon-star",
+  "moon",
+];
+function row(t) {
+  const ico = t.reading ? "book-open" : icons[t.id - 1] || "star";
+  return `<div class="row ${t.done ? "done" : ""}">
+ <button class="task" data-act="task-${t.id}" role="checkbox" aria-checked="${t.done}">
+ <span class="tile hue${t.id % 5}">${icon(ico)}</span>
+ <span>${esc(t.title)}${t.ref ? `<small>${esc(chapters[parsePassage(t.ref).id - 1][0])} · <bdi>${t.ref.split(":")[1]}</bdi></small>` : ""}</span>
+ ${t.reading && !t.done ? '<small class="tag">السورة والآيات</small>' : ""}
+ <span class="circle">${t.done ? icon("check") : ""}</span></button>
+ ${t.ref ? btn("read-" + t.id, "تدبّر", "sparkles", "link") : ""}</div>`;
+}
+function tasks() {
+  const total = data.tasks.length,
+    n = data.tasks.filter((t) => t.done).length;
+  const date = new Date(data.day + "T12:00:00Z").toLocaleDateString("ar-EG", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Africa/Casablanca",
+  });
+  return `<div class="dashboard">
+ <section class="scene"><span>${icon("calendar-days")}${date}</span><h1>${num(n * 10)} <small>نقطة اليوم</small></h1>
+ <div class="track"><div style="width:${total ? (n / total) * 100 : 0}%"></div></div>
+ <p>${n === total && n ? "اكتملت مهام اليوم، أحسنت!" : `${num(n)} من ${num(total)} مهام مكتملة`}</p></section>
+ <section class="list"><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} ١٠ نقاط لكل مهمة</small></div>
+ <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
+ <aside id="quote" class="card"></aside></div>`;
+}
+function board() {
+  return `<section class="panel"><h1>ترتيب اليوم</h1><p>${icon("lock-keyhole")} تظهر النقاط فقط بأسماء مستعارة. يتجدّد الترتيب عند منتصف الليل بتوقيت المغرب.</p>
+ <div class="card rows">${
+   data.board
+     .map(
+       (
+         r,
+       ) => `<div class="line rank ${r.mine ? "mine" : ""}"><span class="badge b${r.place}">${r.place <= 3 ? icon("medal") : ""}${num(r.place)}</span>
+ <b>${r.mine ? "أنت" : "مشارك " + num(r.alias)}</b><strong>${num(r.points)} نقطة</strong></div>`,
+     )
+     .join("") || "<p>لم يسجّل أحد نقاطًا بعد.</p>"
+ }</div></section>`;
+}
+function admin() {
+  const people = data.people;
+  return `<section class="panel"><div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
+ <div class="card rows">${data.tasks.map((t) => `<div class="line manage"><b>${esc(t.title)}</b>${btn("edit-" + t.id, "تعديل", "pencil", "round")}${btn("remove-" + t.id, "حذف", "trash-2", "round")}</div>`).join("")}</div>
+ <h2>إحصائيات اليوم</h2>
+ ${(owner() ? ["admin", "member"] : ["member"])
+   .map((role) => {
+     const group = people.filter((p) => p.role === role);
+     return `<h3>${role === "admin" ? "المشرفون" : "الأعضاء"} · ${num(group.length)}</h3>
+ <p>سجّل ${num(group.filter((p) => p.points).length)} منهم نقاطًا اليوم</p>
+ <div class="card rows">${group
+   .map(
+     (
+       p,
+     ) => `<div class="line manage"><b>${esc(p.name)}<small dir="ltr">${esc(p.email)}</small></b><strong>${num(p.points)} ن</strong>
+ ${owner() ? btn("role-" + p.id, p.role === "admin" ? "سحب الإشراف" : "تعيين مشرف", "", "link") : ""}</div>`,
+   )
+   .join("")}</div>`;
+   })
+   .join("")}</section>`;
+}
+function render() {
+  nav.innerHTML = [
+    ["tasks", "مهامي", "list-checks"],
+    ["board", "الترتيب", "trophy"],
+    ...(staff() ? [["admin", "الإدارة", "shield-check"]] : []),
+  ]
+    .map(([k, t, i]) => btn(k, t, i, k === page ? "active" : ""))
+    .join("");
+  main.innerHTML =
+    page === "tasks" ? tasks() : page === "board" ? board() : admin();
+  quote();
+  paint();
+}
+function reading(task) {
+  open(
+    "ماذا قرأت اليوم؟",
+    `<form id="reading" data-id="${task.id}">
+ <label>السورة والآيات<input id="passage" dir="auto" name="passage" required maxlength="100" autocomplete="off" value="${esc(task.ref)}" placeholder="محمد ٩-٢١"></label>
+ <div id="suggest" aria-live="polite"></div>
+ <p>مثال: سورة محمد ٩-٢١ أو <bdi>47:9-21</bdi></p>
+ <button class="wide primary">حفظ الورد وعرض العبر</button></form>`,
+  );
+  $("#passage").oninput = () => {
+    $("#suggest").innerHTML = suggest($("#passage").value)
+      .map((i) =>
+        btn(
+          "chapter-" + i,
+          num(i) +
+            " · " +
+            chapters[i - 1][0] +
+            " (" +
+            num(chapters[i - 1][3]) +
+            " آية)",
+          "",
+          "wide",
+        ),
+      )
+      .join("");
+    modal.querySelector(".error").textContent = "";
+  };
+}
+async function lessons(t) {
+  open(
+    "عبر ومواعظ",
+    `<h3>سورة ${chapters[parsePassage(t.ref).id - 1][0]} · <bdi>${t.ref.split(":")[1]}</bdi></h3>
+ <p id="answer" aria-live="polite">تم حفظ وردك. جارٍ إعداد الفوائد من تفسير السعدي…</p>
+ <small>ملخص آلي قد يخطئ، يُرجى الرجوع إلى <a href="https://quran.com/ar/${t.ref.split("-")[0].replace(":", "/")}/tafsirs/91" target="_blank" rel="noreferrer">تفسير السعدي</a>.</small>
+ ${btn("changeRef-" + t.id, "تعديل الورد", "pencil", "wide")}`,
+  );
+  const el = $("#answer");
+  try {
+    el.textContent = (await api(t.ref)).text
+      .replaceAll("**", "")
+      .replace(/^#+ /gm, "");
+  } catch (e) {
+    el.textContent = /^[ء-ي]/.test(e.message)
+      ? e.message
+      : "تعذّر تحميل الفوائد حاليًا.";
+    el.insertAdjacentHTML(
+      "afterend",
+      btn("read-" + t.id, "إعادة المحاولة", "", "link"),
+    );
+  }
+}
+document.addEventListener("click", async (e) => {
+  const button = e.target.closest("[data-act]");
+  if (!button) return;
+  const action = button.dataset.act,
+    [a, ...rest] = action.split("-"),
+    id = rest.join("-");
+  const t = data?.tasks.find((x) => x.id === Number(id));
+  if (a === "close") return modal.close();
+  if (a === "theme") {
+    localStorage.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    return tools();
+  }
+  if (a === "settings") return settings();
+  if (["classic", "flower"].includes(a)) {
+    localStorage.styleChoice = a;
+    tools();
+    if (!account && mode === "signup") $(".styles").outerHTML = stylePicker();
+    paint();
+    return modal.close();
+  }
+  if (a === "out") {
+    modal.close();
+    try {
+      await signOutLocal();
+    } catch {
+      toast("تعذّر تسجيل الخروج");
+    }
+    return;
+  }
+  if (["login", "signup", "reset"].includes(a)) return auth(a);
+  if (a === "google") {
+    try {
+      await signInWithGoogle();
+    } catch {
+      toast("تعذّر الاتصال بجوجل");
+    }
+    return;
+  }
+  if (busy) return toast("جارٍ الحفظ، انتظر لحظة");
+  if (a === "refresh") return sync();
+  if (a === "retry") return fetchQuote();
+  if (["tasks", "board", "admin"].includes(a)) {
+    page = a;
+    render();
+    window.scrollTo(0, 0);
+    return sync();
+  }
+  if (a === "task") {
+    if (t.reading && !t.done) return reading(t);
+    if (await sync("check", { id: t.id, done: !t.done }))
+      $('button[data-act="' + action + '"]')?.focus({ preventScroll: true });
+    return;
+  }
+  if (a === "chapter") {
+    const input = $("#passage");
+    input.value = chapters[id - 1][0] + " ";
+    $("#suggest").textContent =
+      "عدد الآيات: " + num(chapters[id - 1][3]) + " · اكتب رقم الآية أو النطاق";
+    input.focus();
+    return;
+  }
+  if (a === "read") return lessons(t);
+  if (a === "changeRef") return reading(t);
+  if (a === "edit" || a === "add")
+    return open(
+      t ? "تعديل المهمة" : "مهمة جديدة",
+      `<form id="manage" data-id="${id}"><label>اسم المهمة<input required maxlength="80" name="title" value="${esc(t?.title)}"></label><p>${t?.reading ? "سيظل إدخال السورة والآيات مطلوبًا." : "ستظهر المهمة للجميع كل يوم."}</p><button class="primary wide">حفظ</button></form>`,
+    );
+  if (a === "remove")
+    return open(
+      "حذف المهمة؟",
+      "<p>" +
+        esc(t.title) +
+        " · ستُحذف من قائمة الجميع ولن تُحتسب نقاطها اليوم.</p>" +
+        btn("delete-" + id, "تأكيد الحذف", "", "primary wide"),
+    );
+  if (a === "delete" && (await sync("remove", { id }))) modal.close();
+  if (a === "role") {
+    const p = data.people.find((x) => x.id === id);
+    return open(
+      p.role === "admin" ? "سحب الإشراف؟" : "تعيين مشرف؟",
+      "<p>" +
+        esc(p.name) +
+        "<br>" +
+        esc(p.email) +
+        "</p>" +
+        btn("confirm-" + id, "تأكيد", "", "primary wide"),
+    );
+  }
+  if (
+    a === "confirm" &&
+    (await sync("role", {
+      id,
+      role:
+        data.people.find((x) => x.id === id).role === "admin"
+          ? "member"
+          : "admin",
+    }))
+  )
+    modal.close();
+});
+document.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target,
+    values = Object.fromEntries(new FormData(f)),
+    id = Number(f.dataset.id),
+    submit = f.querySelector("button:not([type])");
+  if (submit.disabled) return;
+  submit.disabled = true;
+  try {
+    if (f.id === "auth") {
+      if (mode === "reset") {
+        await sendPasswordReset(values.email);
+        auth();
+        toast("تحقّق من بريدك لتغيير كلمة المرور");
+      } else if (mode === "change") {
+        await updatePassword(values.password);
+        await sync();
+      } else if (mode === "signup") {
+        if (!values.name.trim())
+          return (f.querySelector(".error").textContent = "أدخل اسمك");
+        const result = await signUpWithEmail(values);
+        if (!result.session) {
+          auth();
+          $(".error").textContent =
+            "افتح رسالة التأكيد في بريدك ثم سجّل الدخول.";
+        }
+      } else await signInWithEmail(values);
+    } else if (f.id === "reading") {
+      const { ref } = parsePassage(values.passage);
+      if (await sync("check", { id, ref, done: true })) {
+        if (f.isConnected && modal.open) lessons({ id, ref });
+      }
+    } else if (
+      f.id === "manage" &&
+      (await sync(id ? "edit" : "create", { title: values.title.trim(), id }))
+    )
+      modal.close();
+  } catch (err) {
+    const target =
+      f.id === "auth"
+        ? f.querySelector(".error")
+        : modal.querySelector(".error");
+    if (target)
+      target.textContent =
+        f.id === "reading"
+          ? err.message
+          : err.status === 429
+            ? "محاولات كثيرة. أعد المحاولة لاحقًا."
+            : err.code === "email_not_confirmed"
+              ? "أكّد بريدك الإلكتروني أولًا."
+              : "تعذّر إتمام الطلب. تحقّق من البيانات والاتصال.";
+  } finally {
+    submit.disabled = false;
+  }
+});
+tools();
+checkGoogleProvider().then((enabled) => {
+  google = enabled;
+  if (enabled) $(".google")?.classList.remove("hidden");
+});
+db.auth.onAuthStateChange((evt, session) => {
+  if (evt === "PASSWORD_RECOVERY") {
+    epoch++;
+    account = session.user.id;
+    auth("change");
+    return;
+  }
+  if (session?.user.id === account) return;
+  epoch++;
+  account = session?.user.id || "";
+  data = null;
+  page = "tasks";
+  hadith = null;
+  modal.close();
+  if (!account) return auth();
+  main.textContent = "جارٍ تحميل مهامك…";
+  const ver = epoch;
+  setTimeout(() => {
+    if (ver === epoch) sync();
+  }, 0);
+});
+function refreshDay() {
+  if (
+    !document.hidden &&
+    data &&
+    !busy &&
+    new Date().toLocaleDateString("sv-SE", {
+      timeZone: "Africa/Casablanca",
+    }) !== data.day
+  )
+    sync();
+}
+setInterval(refreshDay, 15000);
+document.addEventListener("visibilitychange", refreshDay);

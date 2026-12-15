@@ -18,6 +18,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check api/daily.js
+          node --check supabase/tests/daily.mjs
           node --check server.mjs
           node --check supabase/tests/rls.mjs
           find src -name '*.js' -exec node --check {} +

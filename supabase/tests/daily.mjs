@@ -1,0 +1,80 @@
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+const db = new PGlite();
+const id = (n) => "00000000-0000-4000-8000-00000000000" + n;
+const as = (n) =>
+  db.exec(
+    "reset role;set role authenticated;set request.jwt.claim.sub='" +
+      id(n) +
+      "'",
+  );
+let day;
+const rpc = async (op = "state", args = {}) =>
+  (
+    await db.query("select public.daily_app($1,$2) as data", [
+      op,
+      JSON.stringify({ day, ...args }),
+    ])
+  ).rows[0].data;
+try {
+  await db.exec(
+    "create role authenticated;create role anon;create schema auth;grant usage on schema auth to authenticated;create table auth.users(id uuid primary key,raw_user_meta_data jsonb,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql as $$select current_setting('request.jwt.claim.sub',true)::uuid$$;",
+  );
+  await db.exec(readFileSync("supabase/migrations/001_orema.sql", "utf8"));
+  const migration = readFileSync("supabase/migrations/002_daily.sql", "utf8");
+  const ownerEmail = migration.match(/lower\(email\)='([^']+)'/)[1];
+  for (let i = 1; i <= 4; i++)
+    await db.query("insert into auth.users values($1,'{}',$2,now())", [
+      id(i),
+      i === 1 ? ownerEmail : i + "@test.invalid",
+    ]);
+  await db.exec(migration);
+  await db.exec("set role anon");
+  await assert.rejects(rpc());
+  await as(1);
+  const first = await rpc();
+  day = first.day;
+  assert.equal(first.tasks.length, 9);
+  assert.equal(first.role, "superadmin");
+  await rpc("role", { id: id(2), role: "admin" });
+  await as(3);
+  for (const sql of [
+    "select * from orema_private.checks",
+    "update user_roles set role='admin'",
+    "select * from messages",
+    "select * from profiles",
+    "insert into messages(body) values('x')",
+    "insert into tasks(title) values('x')",
+  ])
+    await assert.rejects(db.exec(sql), (e) => e.code === "42501");
+  await assert.rejects(rpc("create", { title: "x" }));
+  await assert.rejects(rpc("check", { id: 1, day: "2001-01-01", done: true }));
+  for (const ref of [null, "47:1-39", "115:1-1", "2:5-2"])
+    await assert.rejects(rpc("check", { id: 2, ref, done: true }));
+  for (let i = 0; i < 2; i++)
+    assert.equal(
+      (await rpc("check", { id: 2, ref: "47:9-21", done: true })).board[0]
+        .points,
+      10,
+    );
+  await as(4);
+  const another = await rpc();
+  assert.equal(another.people, null);
+  assert(!JSON.stringify(another).includes("47:9-21"));
+  assert.equal((await rpc("check", { id: 1, done: true })).board[1].place, 1);
+  await as(2);
+  assert.equal((await rpc()).people.length, 2);
+  await assert.rejects(rpc("role", { id: id(3), role: "admin" }));
+  const task = (await rpc("create", { title: "عمل" })).tasks.at(-1);
+  await rpc("edit", { id: task.id, title: "نشاط" });
+  assert.equal((await rpc("remove", { id: task.id })).tasks.length, 9);
+  await as(1);
+  assert.equal((await rpc()).people.length, 3);
+  await rpc("role", { id: id(2), role: "member" });
+  await as(2);
+  await assert.rejects(rpc("remove", { id: 1 }));
+  console.log("Daily permissions, privacy, scoring and admin tests OK");
+} finally {
+  await db.close();
+}

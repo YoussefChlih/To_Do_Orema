@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#ffcf68"/><stop offset="1" stop-color="#fff2b4"/></linearGradient>
+<linearGradient id="wall" x2="1" y2="1"><stop stop-color="#fff2cc"/><stop offset="1" stop-color="#df9c4a"/></linearGradient>
+<g id="star"><path fill="#ffe3a0" d="M0-7Q1 0 6 0Q1 1 0 7Q-1 1-6 0Q-1-1 0-7"/></g>
+<g id="tower">
+<path fill="#f6ce87" d="M0 0h22v112H0zM5-19h12v18H5z"/>
+<path fill="#cb904e" d="M15 0h7v112h-7zM-2-4h26v6H-2zM3-20h16l-8-12z"/>
+<path fill="#6b6540" d="M4 14Q8 5 12 14v13H4zM4 41Q8 32 12 41v13H4z"/>
+<path stroke="#ffcc67" stroke-width="2" d="M11-30v-9"/>
+</g>
+<path id="leaf" d="M0 0Q-28-49-65-13Q-30-32 0 0"/>
+</defs>
+<circle cx="124" cy="155" r="99" fill="#fbc268" opacity=".08"/><circle cx="124" cy="155" r="81" fill="#ffce72" opacity=".14"/>
+<circle cx="124" cy="155" r="68" fill="url(#sky)"/>
+<use href="#star" x="41" y="55"/><use href="#star" x="195" y="79"/><use href="#star" x="249" y="128"/><use href="#star" x="83" y="27"/>
+<path d="M54 98q8-4 12 1 2-8 12-8M75 79q6-2 9 2 3-6 10-6" fill="none" stroke="#fff1c4" stroke-width="2" stroke-linecap="round"/>
+<path fill="#679776" d="M0 169Q66 123 153 170T360 175V260H0"/>
+<use href="#tower" transform="translate(63 131) scale(.65)"/><use href="#tower" x="167" y="88"/>
+<path d="M76 166C74 134 107 136 119 112C128 133 168 136 161 166Z" fill="#258269"/>
+<path d="M119 112Q83 138 91 166H76Q70 143 102 128Z" fill="#52a17d"/>
+<path d="M119 116v-14" stroke="#595a37" stroke-width="2"/>
+<path d="M121 94a6 6 0 1 0 5 7q-10 4-5-7" fill="#45543b"/>
+<path d="M69 162h98v62H69z" fill="url(#wall)"/>
+<path fill="#33624f" d="M101 222v-30q1-12 17-20 17 8 17 20v30m-57-23v-16q6-11 12 0v16m56 0v-16q6-11 12 0v16"/>
+<path d="M0 194Q74 179 144 208T360 170V260H0" fill="#337c60"/>
+<path d="M0 213Q115 242 205 199T360 209V260H0" fill="#195a49"/>
+<g fill="#103f36" transform="translate(26 158)"><path d="M0 0q23 36 19 102H8Q20 62 0 0"/><use href="#leaf"/><use href="#leaf" transform="scale(-.8 .8)"/><use href="#leaf" transform="rotate(48) scale(.7)"/><use href="#leaf" transform="rotate(-56) scale(-.7 .8)"/><use href="#leaf" transform="rotate(-40) scale(.7)"/><use href="#leaf" transform="rotate(40) scale(-.6 .7)"/></g>
+<path d="M0 222Q49 201 114 230T360 210V260H0" fill="#103f36"/>
+</svg>
