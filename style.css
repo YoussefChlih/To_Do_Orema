@@ -1097,3 +1097,181 @@ body:has(dialog[open]) {
     background: linear-gradient(var(--night) 0 262px, var(--surface) 262px);
   }
 }
+
+#activity article {
+  overflow-wrap: anywhere;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--border);
+}
+#activity article .summary {
+  margin: 8px 0;
+  padding: 8px 0;
+  font-size: 0.82rem;
+}
+#activity .summary b {
+  font-size: 0.92rem;
+  direction: rtl;
+}
+#activity small[dir="ltr"],
+#box small[dir="ltr"] {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.metrics div {
+  background: var(--tint);
+  text-align: center;
+  border-radius: 14px;
+  padding-block: 10px;
+  font-size: 0.83rem;
+}
+.metrics b {
+  display: block;
+  color: var(--ink);
+  font-size: 1.4rem;
+}
+[data-style="flower"] {
+  --scene: #783c68;
+  --glow: #b46b92;
+  --primary: #b23b69;
+  --secondary: #b23b69;
+  --border: color-mix(in srgb, #ea91b6 27%, var(--surface));
+  --tint: color-mix(in srgb, #ec80ad 16%, var(--surface));
+  --radius: 26px;
+}
+[data-style="flower"]:not([data-theme="dark"]) {
+  --background: #fff7fa;
+  --surface-secondary: #fcedf4;
+  --text-primary: #48283e;
+  --ink: #963762;
+}
+[data-style="flower"][data-theme="dark"] {
+  --surface: #302432;
+  --surface-secondary: #402e41;
+  --background: #211925;
+  --secondary: #f099be;
+}
+[data-style="flower"] body {
+  background-image:
+    radial-gradient(circle at 14% 12%, #f293c122, transparent 30%),
+    radial-gradient(circle at 95% 55%, #baa4fc1c, transparent 40%);
+}
+[data-style="flower"] .scene:before {
+  background: url("/blossom.svg") left bottom/auto 100% no-repeat;
+  filter: none;
+  mask-image: linear-gradient(to right, #000 39%, transparent 59%);
+}
+[data-style="flower"] .scene:after {
+  background: radial-gradient(ellipse at top right, #ffb7da44, transparent 50%);
+  mask-image: none;
+}
+[data-style="flower"] .scene .track div {
+  background: linear-gradient(to left, #ffb9d2, #ffe89f);
+}
+[data-style="flower"] .list h2:after,
+[data-style="flower"] #timer h1:after,
+[data-style="flower"] #rankTitle:after {
+  content: "✿";
+  color: #e680a5;
+  margin-inline-start: 9px;
+  font-size: 0.88em;
+}
+[data-style="flower"] .primary {
+  color: white;
+  background: #a43564;
+}
+[data-style="flower"] .list .rows {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: visible;
+  display: grid;
+  gap: 9px;
+}
+[data-style="flower"] .list .row {
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 3px 7px #63204006;
+}
+[data-style="flower"] .list .row.done {
+  background: var(--tint);
+}
+[data-style="flower"] .task:hover {
+  background: none;
+}
+[data-style="flower"] .task .tile {
+  border-radius: 16px;
+  position: relative;
+}
+[data-style="flower"] .task .tile:after {
+  content: "♥";
+  position: absolute;
+  left: -2px;
+  top: -5px;
+  font-size: 13px;
+  color: #ed7ca4;
+  text-shadow: 1px 1px white;
+}
+[data-style="flower"] .row:nth-child(3n) .tile {
+  background: #ffedd8;
+  color: #a15525;
+}
+[data-style="flower"] .row:nth-child(4n) .tile {
+  background: #daf4e8;
+  color: #246c5c;
+}
+[data-style="flower"] .circle {
+  border-color: #e6a7c2;
+}
+[data-style="flower"] nav .active {
+  box-shadow: inset 0 0 0 1px var(--border);
+  border-radius: 20px;
+}
+[data-style="flower"] .badge {
+  border-radius: 50% 50% 42% 42%;
+}
+[data-style="flower"] #quote {
+  background: linear-gradient(135deg, var(--tint), var(--surface));
+}
+[data-style="flower"] #timer .dial {
+  background: conic-gradient(
+    #ec87aa var(--progress),
+    var(--surface-secondary) 0
+  );
+  box-shadow:
+    0 9px 24px #ab517c25,
+    0 0 0 5px var(--surface),
+    0 0 0 7px var(--border);
+}
+[data-style="flower"] #timer .clockArt:before {
+  content: "✿";
+  font-size: 32px;
+  text-shadow: 20px -44px #eca13b;
+}
+[data-style="flower"] #timer .clockArt:after {
+  content: "♥";
+  color: #e5799d;
+  text-shadow: 6px -55px #b995da;
+}
+@media (min-width: 851px) {
+  [data-style="flower"] .login .scene:before {
+    background-size: 100% auto;
+    mask-image: none;
+  }
+}
+@media (max-width: 420px) {
+  [data-style="flower"] .scene:before {
+    background-size: 52% auto;
+  }
+  [data-style="flower"] .row .task {
+    padding-block: 7px;
+    min-height: 54px;
+  }
+}
