@@ -1,5 +1,7 @@
 import {
   Chart,
+  DoughnutController,
+  ArcElement,
   LineController,
   LineElement,
   PointElement,
@@ -9,6 +11,8 @@ import {
   Tooltip,
 } from "chart.js";
 Chart.register(
+  DoughnutController,
+  ArcElement,
   LineController,
   LineElement,
   PointElement,
@@ -89,4 +93,30 @@ export function drawFocus(canvas, values) {
   });
   canvas.dataset.samples = chart.getDatasetMeta(0).data.length;
   return chart;
+}
+
+export function drawRing(canvas, done, total) {
+  const css = getComputedStyle(canvas);
+  return new Chart(canvas, {
+    type: "doughnut",
+    data: {
+      datasets: [
+        {
+          data: [done, total - done],
+          backgroundColor: [
+            css.getPropertyValue("--ink"),
+            css.getPropertyValue("--surface"),
+          ],
+          borderWidth: 0,
+        },
+      ],
+    },
+    options: {
+      cutout: "79%",
+      animation: false,
+      events: [],
+      maintainAspectRatio: false,
+      plugins: { tooltip: { enabled: false } },
+    },
+  });
 }

@@ -51,6 +51,13 @@ export function reconcile(state) {
   }
   return state;
 }
+// Bouazzi lacks Quranic annotation glyphs and crowds stacked signs such as madd.
+// Keep the entire verse in one shaping font without changing its source text.
+export function needsQuranFont(text) {
+  return /[^\s\u060c\u061b\u061f\u0621-\u063a\u0640-\u0652\u0660-\u066a\u066d-\u0671]/u.test(
+    text,
+  );
+}
 export function splitQuarter(verses, index) {
   if (
     !Number.isInteger(index) ||
@@ -69,6 +76,16 @@ export function splitQuarter(verses, index) {
       !Number.isInteger(a) ||
       typeof text !== "string" ||
       !/[ء-ي]/.test(text)
+    )
+      throw Error("invalid");
+    const previous = groups.at(-1);
+    if (
+      previous &&
+      (s === previous.s
+        ? a !== previous.end + 1
+        : s !== previous.s + 1 ||
+          a !== 1 ||
+          previous.end !== chapters[previous.s - 1][3])
     )
       throw Error("invalid");
     parsePassage(s + ":" + a);
@@ -96,7 +113,7 @@ export function reader(
   const q = type === "quran",
     day = localDay();
   const finish = async (button, refs) => {
-    if (day !== localDay() || !button.isConnected) return;
+    if (day !== localDay() || !button.isConnected || button.disabled) return;
     button.disabled = true;
     try {
       const ok = await save("check", {
@@ -125,6 +142,10 @@ export function reader(
       let refs;
       if (q) {
         root.classList.add("maghribi");
+        root.classList.toggle(
+          "amiri",
+          localStorage.getItem("orema-quran-font") === "amiri",
+        );
         const index = state.eighth_index;
         const groups = splitQuarter(
           await api(null, Math.ceil(index / 2)),
@@ -134,7 +155,7 @@ export function reader(
         root.innerHTML =
           "<small>الثمن التقريبي " +
           index +
-          " من 480 · بحسب عدد الآيات</small>" +
+          " من 480 · بحسب عدد الآيات</small><button type='button' class='scriptToggle' aria-pressed='false'>توحيد الخط بالأميري</button>" +
           groups
             .map(
               (g) =>
@@ -144,26 +165,25 @@ export function reader(
                 g.lines
                   .map(
                     (v) =>
-                      v.text
-                        .split(/(\s+)/)
-                        .map((word) =>
-                          /[\u0657-\u065d\u06d6-\u06ed\u08d3-\u08ff]/u.test(
-                            word,
-                          )
-                            ? '<span class="quranMarks">' +
-                              escape(word) +
-                              "</span>"
-                            : escape(word),
-                        )
-                        .join("") +
-                      " <bdi>﴿" +
-                      v.a +
-                      "﴾</bdi>",
+                      `<span class="ayah${needsQuranFont(v.text) ? " quranMarks" : ""}" lang="ar">${escape(v.text)}</span>\u00a0<bdi dir="ltr">${v.a}</bdi>`,
                   )
                   .join(" ") +
                 "</p>",
             )
             .join("");
+        const toggle = root.querySelector(".scriptToggle");
+        toggle.setAttribute(
+          "aria-pressed",
+          String(root.classList.contains("amiri")),
+        );
+        toggle.onclick = () => {
+          const amiri = root.classList.toggle("amiri");
+          toggle.setAttribute("aria-pressed", String(amiri));
+          localStorage.setItem(
+            "orema-quran-font",
+            amiri ? "amiri" : "maghribi",
+          );
+        };
       } else {
         const list = (await loadAdhkar())[type];
         root.innerHTML = list
@@ -193,6 +213,11 @@ export function reader(
             count = n;
             box.checked = counter.disabled = n === max;
             row.classList.toggle("recited", box.checked);
+            if (
+              box.checked &&
+              !root.querySelector("article input:not(:checked)")
+            )
+              finish(root.querySelector("[data-finish]"));
             counter.textContent =
               (box.checked ? "تمّ" : "عدّ") + " · " + n + " / " + max;
           };
@@ -214,25 +239,48 @@ export function reader(
   }
   return { finish, show };
 }
+function question(type) {
+  return (
+    "هل قرأت " + (type === "quran" ? "وردك القرآني" : labels[type]) + " اليوم؟"
+  );
+}
+function choices(options, task, type, card) {
+  const { finish, show } = reader(options, task, type);
+  const buttons = document.createElement("div");
+  buttons.innerHTML =
+    '<button type="button">نعم</button><button type="button">لا</button>';
+  card.append(buttons);
+  const [yes, no] = buttons.children;
+  yes.onclick = () => (type === "quran" ? options.reading(task) : finish(yes));
+  no.onclick = show;
+}
+export function askReading(options, task) {
+  const type = kind(task);
+  if (!type || task.done) return false;
+  if (type === "quran" && task.advanced) {
+    options.reading(task);
+    return true;
+  }
+  options.open(question(type), '<div class="reminder taskPrompt"></div>');
+  const card = options.dialog.querySelector(".taskPrompt");
+  choices(options, task, type, card);
+  card.querySelector("button").focus();
+  return true;
+}
 export function reminders(options) {
-  const { state, reading } = options;
+  const { state } = options;
   const host = document.getElementById("reminders");
   if (!host || (state.localDay && state.localDay !== localDay())) return;
   for (const type of windows()) {
     const task = state.tasks.find((t) => kind(t) === type);
     if (!task || (task.reminderDone ?? task.done) || task.advanced) continue;
-    const q = type === "quran";
     const card = document.createElement("article");
     card.className = "reminder";
     card.dataset.reminder = type;
-    card.innerHTML =
-      "<strong>هل قرأت " +
-      (q ? "وردك القرآني" : labels[type]) +
-      " اليوم؟</strong><div><button>نعم</button><button>لا</button></div>";
+    const title = document.createElement("strong");
+    title.textContent = question(type);
+    card.append(title);
+    choices(options, task, type, card);
     host.append(card);
-    const { finish, show } = reader(options, task, type);
-    card.querySelector("button").onclick = (e) =>
-      q ? reading(task) : finish(e.currentTarget);
-    card.querySelector("button:last-child").onclick = show;
   }
 }
