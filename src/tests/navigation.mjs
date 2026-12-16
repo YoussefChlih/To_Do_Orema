@@ -2,7 +2,12 @@ import { scoreDay } from "../score-day.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-const b = await chromium.launch({ channel: "chrome" });
+const b = await chromium.launch({
+  channel: "chrome",
+  args: process.env.TEST_DIST
+    ? ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"]
+    : [],
+});
 try {
   const p = await b.newPage({
     viewport: { width: 360, height: 760 },
@@ -481,17 +486,17 @@ try {
   await click("add");
   await p.waitForSelector("#manage");
   await click("close");
+  // Let Supabase manage its own storage, including auxiliary auth keys.
+  await click("profile");
+  await click("out");
+  await p.waitForSelector("#authEmail");
   profile.user_metadata.gender = "male";
-  await p.evaluate(() => {
-    const key = Object.keys(localStorage).find(
-      (k) => k.startsWith("orema-") && k.includes("."),
-    );
-    const session = JSON.parse(localStorage.getItem(key));
-    session.user.user_metadata.gender = "male";
-    localStorage.setItem(key, JSON.stringify(session));
-  });
   state.role = "member";
   await p.setViewportSize({ width: 390, height: 844 });
+  await p.fill("#authEmail", profile.email);
+  await p.fill("#authPassword", "password");
+  await p.click("#auth button.primary");
+  await p.waitForSelector(".task");
   await p.reload();
   await p.waitForSelector(".task");
   assert.equal(await p.locator("html").getAttribute("data-style"), "classic");
