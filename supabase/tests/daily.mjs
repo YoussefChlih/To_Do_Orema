@@ -46,7 +46,12 @@ try {
       "-1,id,1 from public.profiles",
   );
   await db.exec(readFileSync("supabase/migrations/004_history.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/005_feedback.sql", "utf8"));
+  const box = async (message = null, id = null) =>
+    (await db.query("select public.feedback_box($1,$2)", [message, id])).rows[0]
+      .feedback_box;
   await db.exec("set role anon");
+  await assert.rejects(box());
   await assert.rejects(history());
   await assert.rejects(rpc());
   await as(1);
@@ -55,7 +60,16 @@ try {
   assert.equal(first.tasks.length, 9);
   assert.equal(first.role, "superadmin");
   await rpc("role", { id: id(2), role: "admin" });
+  await rpc("check", { id: 1, done: true });
+  await rpc("check", { id: 3, done: true });
+  await assert.rejects(box("hidden"));
   await as(3);
+  assert.deepEqual((await rpc()).board, []);
+  await assert.rejects(box());
+  await assert.rejects(box("   "));
+  assert.equal(await box("test"), true);
+  await assert.rejects(box(null, 1));
+
   await assert.rejects(history());
   await assert.rejects(db.exec("select * from orema_private.daily_scores"));
   for (const sql of [
@@ -80,11 +94,17 @@ try {
   await as(4);
   const another = await rpc();
   assert.equal(another.people, null);
-  assert.equal(another.board[0].name, undefined);
+  assert.ok(another.board[0].name);
+  assert.equal(another.board.length, 1);
+  await assert.rejects(box());
   assert.equal(another.board[0].email, undefined);
   assert(!JSON.stringify(another).includes("47:9-21"));
   assert.equal((await rpc("check", { id: 1, done: true })).board[1].place, 1);
   await as(2);
+  assert.equal((await history()).length, 3);
+  assert.equal((await rpc()).board.length, 2);
+  assert.equal((await box())[0].body, "test");
+  await box(null, 1);
   assert.deepEqual(await history(2), []);
   await assert.rejects(history(0));
   assert(
@@ -104,6 +124,9 @@ try {
   await rpc("edit", { id: task.id, title: "نشاط" });
   assert.equal((await rpc("remove", { id: task.id })).tasks.length, 9);
   await as(1);
+  assert.equal((await box())[0].done, true);
+  await rpc("check", { id: 1, done: false });
+  await rpc("check", { id: 3, done: false });
   assert.equal((await rpc()).people.length, 3);
   assert.deepEqual((await rpc()).board.map((r) => r.email).sort(), [
     "3@test.invalid",

@@ -776,3 +776,175 @@ body:has(dialog[open]) {
     flex: 1;
   }
 }
+#feedback textarea {
+  display: block;
+  background: var(--background);
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px;
+  resize: vertical;
+  width: 100%;
+  margin: 10px 0;
+}
+#box article {
+  border-top: 1px solid var(--border);
+  padding-block: 14px;
+  overflow-wrap: anywhere;
+}
+#box p {
+  white-space: pre-wrap;
+  color: var(--text-primary);
+}
+#timer {
+  --accent: var(--secondary);
+  max-width: 540px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 40%, var(--tint), transparent 68%),
+    var(--surface);
+}
+#timer h1 {
+  font-size: 1.45rem;
+}
+.choices,
+.clockActions {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin: 16px 0;
+}
+.choices button,
+.choices label {
+  padding: 6px;
+  flex: 1;
+  font-size: 0.87rem;
+}
+.choices button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--tint);
+  outline: 1px solid var(--ink);
+}
+.clockArt {
+  width: min(245px, 74%);
+  margin: 0 auto;
+  position: relative;
+  padding-top: 56px;
+}
+.mascot {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 155px;
+  height: auto;
+  z-index: 1;
+}
+.kitty,
+[data-style="flower"] .summit {
+  display: none;
+}
+[data-style="flower"] .kitty {
+  display: block;
+}
+.dial {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(
+    var(--accent) var(--progress),
+    var(--surface-secondary) 0
+  );
+  box-shadow: 0 16px 35px #18473420;
+}
+.dial time {
+  display: grid;
+  place-items: center;
+  width: 92%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: clamp(2.6rem, 12vw, 4.3rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 6px var(--surface),
+    inset 0 0 0 7px var(--border);
+}
+.clockActions button {
+  flex: 1;
+}
+#timer summary {
+  cursor: pointer;
+  padding: 10px;
+  color: var(--ink);
+  font-weight: bold;
+}
+#timer details {
+  border-block: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+#timer details[open] {
+  padding-bottom: 14px;
+}
+#timer input {
+  padding: 3px;
+  text-align: center;
+  direction: ltr;
+}
+#timer .laps {
+  margin-top: 20px;
+}
+[data-style="flower"] #timer {
+  --accent: #e782a5;
+  background:
+    radial-gradient(circle at 8% 45%, #ffb1ce33 0 16px, transparent 17px),
+    radial-gradient(circle at 90% 27%, #c19bf044 0 22px, transparent 23px),
+    linear-gradient(155deg, var(--tint), var(--surface) 75%);
+}
+[data-style="flower"] #timer button {
+  border-radius: 30px;
+}
+[data-style="flower"] #timer .primary {
+  background: #973e65;
+  color: white;
+}
+[data-style="flower"] .clockArt:before,
+[data-style="flower"] .clockArt:after {
+  position: absolute;
+  font-size: 27px;
+  color: #d86997;
+  content: "✿";
+  left: -9%;
+  top: 30%;
+  transform: rotate(-18deg);
+}
+[data-style="flower"] .clockArt:after {
+  content: "♡";
+  left: auto;
+  right: -9%;
+  top: 72%;
+}
+@media (max-width: 850px) {
+  nav {
+    gap: 4px;
+  }
+  nav button {
+    min-width: 0;
+    padding-inline: 3px;
+  }
+  #timer {
+    padding: 16px 12px;
+  }
+}
+@media (min-width: 851px) and (max-width: 980px) {
+  nav {
+    gap: 4px;
+  }
+  nav button {
+    padding-inline: 6px;
+  }
+}
