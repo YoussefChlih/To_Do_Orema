@@ -145,16 +145,6 @@ dialog:has(.personalReport) > .line {
   font-size: 1.45rem;
   color: var(--ink);
 }
-#studyStats svg {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-#studyStats text {
-  font-size: 11px;
-  text-anchor: middle;
-  fill: var(--text-primary);
-}
 .reportLine {
   padding: 5px;
   border-top: 1px solid var(--border);
@@ -183,5 +173,137 @@ dialog:has(.personalReport) > .line {
   }
   .focusHead button {
     padding-inline: 8px;
+  }
+}
+.focusCanvas {
+  position: relative;
+  height: 184px;
+  width: 100%;
+  margin: 12px 0;
+}
+.levelCard,
+.recap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--scene);
+  color: #fff;
+}
+.levelCard {
+  background: linear-gradient(125deg, var(--glow), var(--scene) 75%);
+}
+.levelCard bdi {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #ffedb7;
+}
+.levelCard small,
+.recap small {
+  color: white;
+}
+.crest {
+  width: 76px;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(#ffcf68 var(--percent), #ffffff30 0);
+}
+.crest svg {
+  height: 65px;
+  width: 65px;
+  padding: 12px;
+  background: var(--scene);
+  border-radius: 50%;
+  color: #ffedb7;
+}
+.medals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  margin-top: 14px;
+  gap: 6px;
+}
+.medals i,
+.recap i {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  background: #ffe3a0;
+  color: #844909;
+  box-shadow:
+    inset 0 0 0 3px #fff6,
+    inset 0 -5px #0001;
+  flex: none;
+}
+.medals i {
+  margin: 0 auto 6px;
+}
+.medals svg,
+.recap i svg {
+  width: 25px;
+  height: 25px;
+  stroke-width: 2.2;
+}
+.medals .won:nth-child(1) i {
+  color: var(--ink);
+  background: var(--tint);
+}
+.medals .won:nth-child(2) i {
+  color: #913e14;
+  background: #ffcfac;
+}
+.medals .locked i {
+  color: var(--text-secondary);
+  background: var(--surface-secondary);
+  box-shadow: none;
+  border: 1px dashed;
+}
+.medals .locked b {
+  color: var(--text-secondary);
+}
+.recap {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+  margin-bottom: 14px;
+  gap: 12px;
+  background: radial-gradient(circle at 0 100%, var(--glow), var(--scene) 80%);
+  font-size: 1rem;
+}
+.recap:hover {
+  background: var(--scene);
+}
+.recap span {
+  flex: 1;
+}
+.recap small:last-child {
+  color: #ffedb7;
+  font-weight: 700;
+}
+.recap:focus-visible {
+  outline-color: var(--ink);
+}
+@media (max-width: 360px) {
+  .levelCard,
+  .recap {
+    gap: 9px;
+    padding: 12px;
+  }
+  .medals b {
+    font-size: 0.8rem;
+  }
+  .crest {
+    width: 64px;
+  }
+  .crest svg {
+    width: 54px;
+    height: 54px;
+    padding: 9px;
   }
 }

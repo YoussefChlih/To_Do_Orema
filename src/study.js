@@ -123,6 +123,19 @@ function draw(el, people, art) {
     }
   };
 }
+export async function recapFocus(el) {
+  const expected = account;
+  if (!expected) return;
+  try {
+    await flush();
+    if (!el.isConnected || account !== expected) return;
+    const { day, days } = await call("stats");
+    if (el.isConnected && account === expected)
+      el.textContent = " · " + Number(days[day] || 0) + " د تركيز";
+  } catch {
+    // Keep the task recap available if focus history is offline.
+  }
+}
 export async function profileStats() {
   const el = $("studyStats");
   if (!el || !account) return;

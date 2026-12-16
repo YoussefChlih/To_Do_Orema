@@ -291,6 +291,20 @@ try {
   const shot = async (name) => {
     if (process.env.VISUAL) await p.screenshot({ path: "../" + name + ".png" });
   };
+  await p.waitForSelector("#auth");
+  if (process.env.PROFILE_VISUAL) {
+    await p.screenshot({ path: "../authLogin.png" });
+    await p.setViewportSize({ width: 1280, height: 820 });
+    await p.screenshot({ path: "../authWide.png" });
+    await p.setViewportSize({ width: 360, height: 760 });
+  }
+  await click("reveal");
+  assert.equal(await p.locator("#authPassword").getAttribute("type"), "text");
+  await click("reveal");
+  assert.equal(
+    await p.locator("#authPassword").getAttribute("type"),
+    "password",
+  );
   await click("signup");
   await p.fill("[name=name]", "تجربة");
   assert.equal(await p.locator("[name=gender]:checked").count(), 0);
@@ -301,6 +315,8 @@ try {
   const signup = p.waitForRequest((r) => r.url().includes("/auth/v1/signup"));
   await p.fill("#authEmail", "user@example.org");
   await p.fill("#authPassword", "password");
+  if (process.env.PROFILE_VISUAL)
+    await p.screenshot({ path: "../authSignup.png" });
   await shot("login");
   await p.click("button.primary");
   assert.equal((await signup).postDataJSON().data.gender, "female");
@@ -365,8 +381,9 @@ try {
   await click("profile");
   assert((await p.locator("dialog").innerText()).includes(profile.email));
   await p.waitForSelector("#myScores:has-text('65')");
-  await p.waitForSelector("#periodReport svg");
-  assert.equal(await p.locator("#periodReport rect").count(), 7);
+  await p.waitForSelector("#periodReport canvas[data-samples='7']");
+  await p.waitForSelector("#rewards:has-text('130 XP')");
+  assert.equal(await p.locator(".medals .won").count(), 2);
   assert(
     !/\p{Extended_Pictographic}/u.test(await p.locator("dialog").innerText()),
   );
@@ -374,7 +391,7 @@ try {
   assert.equal(await p.locator(".remaining li").count(), 7);
   await p.locator(".remaining summary").click();
   await p.locator("[data-period='30']").click();
-  assert.equal(await p.locator("#periodReport rect").count(), 30);
+  await p.waitForSelector("#periodReport canvas[data-samples='30']");
   assert(
     await p
       .locator("dialog")
@@ -384,7 +401,9 @@ try {
   if (process.env.PROFILE_VISUAL) {
     await p.locator("dialog").evaluate((el) => (el.scrollTop = 0));
     await p.locator("dialog").screenshot({ path: "../profileNew.png" });
-    await p.locator("#studyStats").screenshot({ path: "../profileFocus.png" });
+    await p
+      .locator("#periodReport")
+      .screenshot({ path: "../profileFocus.png" });
   }
   assert.equal(await p.locator("[name=gender]").count(), 0);
   await click("mine");
@@ -420,9 +439,12 @@ try {
   assert.equal(await p.locator("[data-seat]").count(), 3);
   await click("profile");
   assert.equal(await p.locator("[data-act=logoutAll]").count(), 0);
-  await p.waitForSelector("#studyStats svg");
+  await p.waitForSelector("#studyStats canvas[data-samples]");
   assert.equal(await p.locator(".focusMetrics>div").count(), 6);
-  assert((await p.locator("#studyStats svg").boundingBox()).height > 85);
+  assert(
+    (await p.locator("#studyStats canvas[data-samples]").boundingBox()).height >
+      85,
+  );
   if (process.env.VISUAL)
     await p.locator("#studyStats").screenshot({ path: "../statistics.png" });
   await click("close");
@@ -556,9 +578,9 @@ try {
   await p.click('[data-step="-6"]');
   await click("tasks");
   await p.waitForSelector("main:not([aria-busy])");
-  const at = async (h) => {
+  const at = async (h, minute = 15) => {
     const date = new Date();
-    date.setHours(h, 15, 0, 0);
+    date.setHours(h, minute, 0, 0);
     state.day = scoreDay(date);
     await p.clock.setFixedTime(date);
   };
@@ -578,6 +600,15 @@ try {
   assert.equal(await morning.count(), 0);
   await click("task-2");
   await p.waitForSelector("[data-act=task-2][aria-checked=false]");
+  await at(18, 59);
+  await p.waitForSelector("[data-reminder=evening]");
+  assert.equal(await p.locator(".recap").count(), 0);
+  await at(19, 0);
+  await p.waitForSelector(".recapFocus:has-text('90 د')");
+  if (process.env.PROFILE_VISUAL) await p.screenshot({ path: "../recap.png" });
+  await p.click(".recap");
+  await p.waitForSelector("#rewards .levelCard");
+  await click("close");
   await at(21);
   assert.equal(await p.locator(".eveningCard").count(), 0);
   await at(22);
