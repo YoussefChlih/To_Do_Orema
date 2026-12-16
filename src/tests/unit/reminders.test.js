@@ -26,8 +26,14 @@ it("uses the local date log across the ranking midnight", () => {
     { reading: true, id: 2, done: false },
     { title: "أذكار المساء", id: 7, done: true },
   ];
-  reconcile({ tasks, readings: { 2: { done: true, refs: ["1:1-7"] } } });
-  expect(tasks.map((x) => x.done)).toEqual([true, false]);
+  reconcile({
+    day: "2026-01-04",
+    localDay: "2026-01-03",
+    tasks,
+    readings: { 2: { done: true, refs: ["1:1-7"] } },
+  });
+  expect(tasks.map((x) => x.done)).toEqual([false, true]);
+  expect(tasks.map((x) => x.reminderDone)).toEqual([true, false]);
 });
 it("keeps only morning and evening Arabic entries", () => {
   expect(adhkar.morning).toHaveLength(23);

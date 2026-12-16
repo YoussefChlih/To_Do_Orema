@@ -1345,3 +1345,22 @@ body:has(dialog[open]) {
 #tafsirBody button[hidden] {
   display: none;
 }
+
+#myScores:empty {
+  display: none;
+}
+#myScores > div {
+  font-size: 0.8rem;
+  padding: 8px 3px;
+}
+#box .comment textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  border-radius: 12px;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 10px;
+}

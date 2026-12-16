@@ -35,7 +35,7 @@ export function renderAuthView(root) {
           <small>${esc(t('authSubtitle'))}</small>
         </div>
 
-        <form id="auth-form" aria-describedby="auth-error" class="form-grid">
+        <form method="post" action="/" id="auth-form" aria-describedby="auth-error" class="form-grid">
           ${
             isSignup
               ? `<div class="field">
@@ -46,13 +46,13 @@ export function renderAuthView(root) {
           }
           <div class="field">
             <label for="auth-email">${esc(t('email'))}</label>
-            <input id="auth-email" class="input" name="email" value="${esc(email)}" type="email" required autocomplete="email" placeholder="etudiant@universite.ma">
+            <input id="auth-email" class="input" value="${esc(email)}" type="email" required autocomplete="email" placeholder="etudiant@universite.ma">
           </div>
           ${
             !isForgot
               ? `<div class="field">
                   <label for="auth-pass">${esc(t('password'))}</label>
-                  <div class="password-wrap"><input id="auth-pass" class="input" name="password" type="password" required minlength="8" autocomplete="${isSignup ? 'new' : 'current'}-password" placeholder="••••••••"><button type="button" id="reveal" class="btn btn-ghost" aria-controls="auth-pass" aria-pressed="false">${esc(t('showPassword'))}</button></div>
+                  <div class="password-wrap"><input id="auth-pass" class="input" type="password" required minlength="8" autocomplete="${isSignup ? 'new' : 'current'}-password" placeholder="••••••••"><button type="button" id="reveal" class="btn btn-ghost" aria-controls="auth-pass" aria-pressed="false">${esc(t('showPassword'))}</button></div>
                 </div>`
               : ''
           }
@@ -109,6 +109,8 @@ export function renderAuthView(root) {
     const btn = e.target.querySelector('button[type="submit"]');
     btn.disabled = true;
     const fd = Object.fromEntries(new FormData(e.target));
+    fd.email = root.querySelector('#auth-email').value.trim();
+    fd.password = root.querySelector('#auth-pass')?.value;
     try {
       if (isForgot) {
         await sendPasswordReset(fd.email);

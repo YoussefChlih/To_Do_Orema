@@ -210,19 +210,35 @@ function profile() {
           completed +
           '" aria-label="إنجاز اليوم"></progress></div>'
         : "") +
-      '<section id="studyStats">جارٍ تحميل إحصائيات التركيز…</section>' +
+      '<div class="summary" id="myScores"></div><section id="studyStats">جارٍ تحميل إحصائيات التركيز…</section>' +
       (data && !owner()
         ? btn("feedback", "إرسال ملاحظة", "message-square", "wide") +
           btn("mine", "ملاحظاتي والردود", "book-open", "wide") +
           "<small>تُسجَّل مدة النشاط التقريبية للإدارة العامة، وتتوقف عند مغادرة الصفحة أو بعد دقيقة من الخمول.</small>"
         : "") +
-      btn("out", "تسجيل الخروج", "log-out", "wide"),
+      btn("out", "تسجيل الخروج", "log-out", "wide") +
+      btn("logoutAll", "تسجيل الخروج من جميع الأجهزة", "lock-keyhole", "wide"),
   );
   profileStats();
+  const historic = $("#myScores");
+  if (historic)
+    unwrap(db.rpc("my_task_stats"))
+      .then((stats) => {
+        if (!historic.isConnected || !Number.isFinite(stats?.total)) return;
+        historic.innerHTML =
+          "<div>مجموع النقاط<b>" +
+          num(stats.total) +
+          "</b></div><div>أفضل يوم<b>" +
+          num(stats.best) +
+          "</b></div><div>أيام الإنجاز<b>" +
+          num(stats.days) +
+          "</b></div>";
+      })
+      .catch(() => {});
 }
 function completeProfile() {
   main.innerHTML =
-    '<form id="complete" class="card panel"><h2>إكمال الملف الشخصي</h2><p>اختر مرة واحدة لتخصيص مظهر حسابك.</p>' +
+    '<form method="post" action="/" id="complete" class="card panel"><h2>إكمال الملف الشخصي</h2><p>اختر مرة واحدة لتخصيص مظهر حسابك.</p>' +
     stylePicker() +
     '<button class="wide primary">متابعة إلى مهامي</button><div role="alert" class="error"></div></form>';
   paint();
@@ -237,11 +253,11 @@ function auth(next = "login") {
     change = mode === "change";
   main.innerHTML = `<section class="login card">
  <div class="scene"><span>أوريما الرباط</span><h1>${root.dataset.style === "flower" ? "أهلًا بكِ" : "أهلًا بك"}</h1><p>خطوة صغيرة كل يوم</p></div>
- <form id="auth">
+ <form method="post" action="/" id="auth">
  ${reset || change ? "<h2>كلمة مرور جديدة</h2>" : '<div class="tabs">' + btn("login", "دخول", "", signup ? "" : "active") + btn("signup", "حساب جديد", "", signup ? "active" : "") + "</div>"}
  ${signup ? '<label>الاسم<input name="name" required maxlength="60" autocomplete="name"></label>' + stylePicker() : ""}
- ${change ? "" : '<label>البريد الإلكتروني<input type="email" name="email" required dir="ltr" autocomplete="email"></label>'}
- ${reset ? "" : `<label>كلمة المرور<input type="password" dir="ltr" name="password" required minlength="6" autocomplete="${signup || change ? "new" : "current"}"></label>`}
+ ${change ? "" : '<label>البريد الإلكتروني<input type="email" id="authEmail" required dir="ltr" autocomplete="email"></label>'}
+ ${reset ? "" : `<label>كلمة المرور<input type="password" dir="ltr" id="authPassword" required minlength="6" autocomplete="${signup || change ? "new" : "current"}"></label>`}
  ${mode === "login" ? btn("reset", "نسيت كلمة المرور؟", "", "link") : ""}
  <button class="primary wide">${signup ? "إنشاء حساب" : reset ? "إرسال رابط التغيير" : change ? "حفظ كلمة المرور" : "تسجيل الدخول"}</button>
  ${reset ? btn("login", "العودة للدخول", "", "wide") : ""}
@@ -343,8 +359,10 @@ async function sync(op = "state", args = {}) {
       setTimeout(() => sync(), 0);
     }
   } finally {
-    busy = false;
-    main.removeAttribute("aria-busy");
+    if (epoch === ver) {
+      busy = false;
+      main.removeAttribute("aria-busy");
+    }
   }
 }
 const icons = [
@@ -464,7 +482,7 @@ document.addEventListener("change", (e) => {
 function sendFeedback() {
   open(
     "ملاحظاتك",
-    '<form id="feedback"><label>ما الذي تقترح تحسينه؟<textarea required name="body" rows="5" maxlength="1500" placeholder="اقتراح، مشكلة أو ملاحظة…"></textarea></label><small>يصل نص الرسالة واسمك إلى المشرفين والمشرف العام فقط.</small><button class="primary wide">إرسال الملاحظة</button></form>',
+    '<form method="post" action="/" id="feedback"><label>ما الذي تقترح تحسينه؟<textarea required name="body" rows="5" maxlength="1500" placeholder="اقتراح، مشكلة أو ملاحظة…"></textarea></label><small>يصل نص الرسالة واسمك إلى المشرفين والمشرف العام فقط.</small><button class="primary wide">إرسال الملاحظة</button></form>',
   );
   $("#feedback textarea").focus();
 }
@@ -482,21 +500,23 @@ function feedbackCard(m) {
   const answers = replies
     .map(
       (r) =>
-        `<div class="answer"><strong>ردّ الإدارة</strong><small>${stamp(r.sent)}</small><p>${esc(r.body)}</p></div>`,
+        `<div class="answer"><strong>${r.author === "member" ? (personal ? "تعليقي" : "تعليق صاحب الملاحظة") : "ردّ الإدارة"}</strong><small>${stamp(r.sent)}</small><p>${esc(r.body)}</p></div>`,
     )
     .join("");
   const canReply = staff() && !personal && !m.own;
-  const form = canReply
-    ? `<form class="reply" data-id="${m.id}" hidden>
- <label>ردّ الإدارة<textarea rows="3" name="reply" maxlength="1500" required placeholder="اكتب رسالتك هنا…"></textarea></label>
- <small>سيصل الرد إلى صاحب الملاحظة باسم الإدارة.</small>
- <button class="primary wide">إرسال الرد</button><div role="alert" class="error"></div></form>`
-    : "";
+  const canComment = personal && m.own === true;
+  const form =
+    canReply || canComment
+      ? `<form method="post" action="/" class="${canComment ? "comment" : "reply"}" data-id="${m.id}" hidden>
+ <label>${canComment ? "تعليقي" : "ردّ الإدارة"}<textarea rows="3" name="reply" maxlength="1500" required placeholder="اكتب رسالتك هنا…"></textarea></label>
+ <small>${canComment ? "سيظهر تعليقك للمشرفين في هذه المحادثة فقط." : "سيصل الرد إلى صاحب الملاحظة باسم الإدارة."}</small>
+ <button class="primary wide">${canComment ? "إرسال التعليق" : "إرسال الرد"}</button><div role="alert" class="error"></div></form>`
+      : "";
   return `<article data-thread="${m.id}"><strong>${personal ? "ملاحظتي" : esc(m.name)}</strong><small>${stamp(m.sent)}</small>
  ${owner() && !personal && m.email ? '<small dir="ltr">' + esc(m.email) + "</small>" : ""}
  <p>${esc(m.body)}</p>${answers}
  ${m.done ? "<small>تمت المعالجة</small>" : personal ? "<small>قيد المراجعة</small>" : ""}
- ${canReply ? btn("respond-" + m.id, replies.length ? "إضافة ردّ آخر" : "ردّ برسالة", "message-square", "wide response") : ""}
+ ${canComment ? btn("comment-" + m.id, "إضافة تعليق", "message-square", "wide") : canReply ? btn("respond-" + m.id, replies.length ? "إضافة ردّ آخر" : "ردّ برسالة", "message-square", "wide response") : ""}
  ${form}
  ${!personal && !m.done ? btn("resolve-" + m.id, "تحديد كمعالَجة", "check", "link") : ""}</article>`;
 }
@@ -517,8 +537,9 @@ async function inbox(before = null, mine = false, resolve = null) {
       db.rpc("feedback_thread", { mine, before_id: before }),
     );
     if (!el.isConnected || !modal.open || version !== inboxVersion) return;
+    const visible = mine ? items.filter((m) => m.own === true) : items;
     el.innerHTML =
-      (items.map(feedbackCard).join("") || "<p>لا توجد ملاحظات هنا.</p>") +
+      (visible.map(feedbackCard).join("") || "<p>لا توجد ملاحظات هنا.</p>") +
       (items.length === 20
         ? btn("older-" + items.at(-1).id, "الأقدم", "", "wide")
         : "") +
@@ -625,7 +646,7 @@ function render() {
 function reading(task) {
   open(
     "ماذا قرأت اليوم؟",
-    `<form id="reading" data-id="${task.id}">
+    `<form method="post" action="/" id="reading" data-id="${task.id}">
  <label>السورة والآيات<input id="passage" dir="auto" name="passage" required maxlength="100" autocomplete="off" value="${esc(task.ref)}" placeholder="محمد 9-21"></label>
  <div id="suggest" aria-live="polite"></div>
  <p>مثال: سورة محمد 9-21 أو <bdi>47:9-21</bdi></p>
@@ -719,8 +740,13 @@ document.addEventListener("click", async (e) => {
     return displayCheckIn();
   }
   if (a === "feedback" && !owner()) return sendFeedback();
-  if (a === "respond" && staff() && !personal) {
-    const form = button.closest("article").querySelector(".reply");
+  if (
+    (a === "respond" && staff() && !personal) ||
+    (a === "comment" && personal)
+  ) {
+    const form = button
+      .closest("article")
+      .querySelector(personal ? ".comment" : ".reply");
     form.hidden = !form.hidden;
     button.setAttribute("aria-expanded", String(!form.hidden));
     if (!form.hidden) form.querySelector("textarea").focus();
@@ -732,10 +758,11 @@ document.addEventListener("click", async (e) => {
   if (a === "older") return inbox(+id, personal);
   if (a === "resolve") return inbox(cursor, false, +id);
   if (a === "profile") return profile();
-  if (a === "out") {
+  if (a === "out" || a === "logoutAll") {
     modal.close();
     try {
-      await signOutLocal();
+      if (a === "logoutAll") await unwrap(db.auth.signOut({ scope: "global" }));
+      else await signOutLocal();
     } catch {
       toast("تعذّر تسجيل الخروج");
     }
@@ -772,6 +799,7 @@ document.addEventListener("click", async (e) => {
     if (page === "focus") return;
     return sync();
   }
+  if (a === "task" && rollover()) return sync();
   if (a === "task") {
     if (t.reading && !t.done) return reading(t);
     if (await sync("check", { id: t.id, done: !t.done }))
@@ -791,7 +819,7 @@ document.addEventListener("click", async (e) => {
   if (a === "edit" || a === "add")
     return open(
       t ? "تعديل المهمة" : "مهمة جديدة",
-      `<form id="manage" data-id="${id}"><label>اسم المهمة<input required maxlength="80" name="title" value="${esc(t?.title)}"></label><p>${t?.reading ? "سيظل إدخال السورة والآيات مطلوبًا." : "ستظهر المهمة للجميع كل يوم."}</p><button class="primary wide">حفظ</button></form>`,
+      `<form method="post" action="/" id="manage" data-id="${id}"><label>اسم المهمة<input required maxlength="80" name="title" value="${esc(t?.title)}"></label><p>${t?.reading ? "سيظل إدخال السورة والآيات مطلوبًا." : "ستظهر المهمة للجميع كل يوم."}</p><button class="primary wide">حفظ</button></form>`,
     );
   if (a === "remove")
     return open(
@@ -835,9 +863,32 @@ document.addEventListener("submit", async (e) => {
     values = Object.fromEntries(new FormData(f)),
     id = Number(f.dataset.id),
     submit = f.querySelector("button:not([type])");
-  if (submit.disabled) return;
+  if (f.id === "auth") {
+    values.email = f.querySelector("#authEmail")?.value.trim();
+    values.password = f.querySelector("#authPassword")?.value;
+  }
+  if (!submit || submit.disabled) return;
   submit.disabled = true;
   try {
+    if (f.classList.contains("comment")) {
+      if (!personal || !modal.open || !f.isConnected) return;
+      const error = f.querySelector(".error");
+      const message = values.reply.trim();
+      if (!message) return (error.textContent = "اكتب تعليقك أولًا");
+      try {
+        await unwrap(db.rpc("feedback_comment", { target: id, message }));
+        if (f.isConnected && modal.open && personal) {
+          await inbox(cursor, true);
+          toast("تم حفظ التعليق");
+        }
+      } catch (e) {
+        error.textContent =
+          e.message === "slow_down"
+            ? "انتظر دقيقة قبل الإرسال مجددًا."
+            : "تعذّر حفظ التعليق، حاول مجددًا.";
+      }
+      return;
+    }
     if (f.classList.contains("reply")) {
       const err = f.querySelector(".error");
       if (!values.reply.trim()) return (err.textContent = "اكتب الرد أولًا");
@@ -984,13 +1035,14 @@ const track = observeActivity((seconds) => {
 db.auth.onAuthStateChange((evt, session) => {
   user = session?.user;
   choice = null;
-  if (evt === "PASSWORD_RECOVERY") {
-    epoch++;
-    account = session.user.id;
-    auth("change");
-    return;
-  }
-  if (session?.user.id === account) return;
+  if (evt !== "PASSWORD_RECOVERY" && session?.user.id === account) return;
+  inboxVersion++;
+  personal = false;
+  cursor = null;
+  busy = false;
+  modal.close();
+  modal.replaceChildren();
+  nav.replaceChildren();
   epoch++;
   account = session?.user.id || "";
   studyUser(account);
@@ -1001,6 +1053,7 @@ db.auth.onAuthStateChange((evt, session) => {
   hadith = null;
   modal.close();
   tools();
+  if (evt === "PASSWORD_RECOVERY") return auth("change");
   if (!account) return auth();
   if (!["male", "female"].includes(user.user_metadata?.gender))
     return completeProfile();
@@ -1010,6 +1063,21 @@ db.auth.onAuthStateChange((evt, session) => {
     if (ver === epoch) sync();
   }, 0);
 });
+const rankingClock = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Africa/Casablanca",
+});
+function rollover() {
+  if (!data || data.day === rankingClock.format(new Date())) return false;
+  // Never keep yesterday's checkboxes on screen during a slow or failed reload.
+  data = null;
+  hadith = null;
+  modal.close();
+  modal.replaceChildren();
+  nav.replaceChildren();
+  page = "tasks";
+  main.textContent = "جارٍ تحميل مهام اليوم…";
+  return true;
+}
 let currentWindow = "",
   nextRefresh = 0;
 function checkinKey() {
@@ -1036,7 +1104,7 @@ function journal() {
   if (!canCheckIn()) return;
   open(
     "وقفة نهاية اليوم",
-    `<form id="journal" data-day="${localDay()}">
+    `<form method="post" action="/" id="journal" data-day="${localDay()}">
  <label>كيف كان يومك؟<textarea name="dayNote" rows="3" maxlength="700" placeholder="ما الذي أسعدك أو صَعُب عليك اليوم؟"></textarea></label>
  <label>ما رأيك في التطبيق؟<textarea name="appNote" rows="3" maxlength="700" placeholder="ميزة أعجبتك أو اقتراح للتحسين…"></textarea></label>
  <small>يكفي ملء حقل واحد. يطّلع المشرفون على اسمك وإجابتك، ويمكنك متابعة ردودهم في «ملاحظاتي والردود».</small>
@@ -1051,6 +1119,10 @@ function mountReminders() {
   reminders({ state: data, open, api, save: sync, escape: esc, dialog: modal });
 }
 function refreshDay() {
+  if (!document.hidden && !busy && rollover()) {
+    sync();
+    return;
+  }
   if (!document.hidden && page === "tasks") displayCheckIn();
   if (
     !document.hidden &&
@@ -1066,10 +1138,7 @@ function refreshDay() {
     data &&
     !busy &&
     Date.now() >= nextRefresh &&
-    (localDay() !== data.localDay ||
-      new Date().toLocaleDateString("sv-SE", {
-        timeZone: "Africa/Casablanca",
-      }) !== data.day)
+    localDay() !== data.localDay
   ) {
     nextRefresh = Date.now() + 15000;
     sync();
@@ -1077,3 +1146,15 @@ function refreshDay() {
 }
 setInterval(refreshDay, 1000);
 document.addEventListener("visibilitychange", refreshDay);
+window.addEventListener("pageshow", refreshDay);
+window.addEventListener("focus", refreshDay);
+window.addEventListener("online", () => {
+  if (
+    account &&
+    !data &&
+    mode !== "change" &&
+    main.querySelector('[data-act="refresh"]')
+  )
+    sync();
+  else refreshDay();
+});
