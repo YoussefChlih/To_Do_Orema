@@ -14,13 +14,13 @@ export async function checkGoogleProvider() {
   }
 }
 
-export async function signUpWithEmail({ email, password, name }) {
+export async function signUpWithEmail({ email, password, name, gender }) {
   return unwrap(
     db.auth.signUp({
       email,
       password,
       options: {
-        data: { name },
+        data: { name: name.trim(), gender },
         emailRedirectTo: `${location.origin}/`,
       },
     })
