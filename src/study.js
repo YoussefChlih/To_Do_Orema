@@ -1,3 +1,4 @@
+import { showFocus } from "./profile.js";
 import { db } from "./services/supabase/client.js";
 import "./study.css";
 let account = "",
@@ -122,72 +123,19 @@ function draw(el, people, art) {
     }
   };
 }
-const fmt = (n) =>
-  n >= 60
-    ? Math.floor(n / 60) + " س " + (n % 60 ? (n % 60) + " د" : "")
-    : n + " د";
 export async function profileStats() {
   const el = $("studyStats");
   if (!el || !account) return;
+  const expected = account;
+  el.textContent = "جارٍ تحميل إحصائيات التركيز…";
   try {
     await flush();
-    const { day, total, longest, sessions, days } = await call("stats");
-    if (el !== $("studyStats")) return;
-    const date = new Date(day + "T12:00:00Z");
-    const shift = (i) =>
-      new Date(+date + i * 86400000).toISOString().slice(0, 10);
-    let streak = 0;
-    for (let i = days[day] ? 0 : -1; days[shift(i)]; i--) streak++;
-    const today = (date.getUTCDay() + 6) % 7;
-    const week = Array.from(
-      { length: 7 },
-      (_, i) => days[shift(i - today)] || 0,
-    );
-    const max = Math.max(30, Math.ceil(Math.max(...week) / 30) * 30);
-    const x = (i) => 34 + i * 44,
-      y = (i) => 100 - (week[i] * 78) / max;
-    const xp = total % 150;
-    const activeDays = Object.keys(days).sort();
-    let bestRun = 0,
-      run = 0,
-      last;
-    for (const d of activeDays) {
-      const stamp = Date.parse(d);
-      run = stamp - last === 86400000 ? run + 1 : 1;
-      bestRun = Math.max(bestRun, run);
-      last = stamp;
-    }
-    const thisMonth = activeDays
-      .filter((d) => d.startsWith(day.slice(0, 7)))
-      .reduce((sum, d) => sum + days[d], 0);
-    const previousWeek = Array.from(
-      { length: 7 },
-      (_, i) => days[shift(i - today - 7)] || 0,
-    ).reduce((a, b) => a + b, 0);
-    const metrics = [
-      ["تركيز اليوم", fmt(days[day] || 0)],
-      ["هذا الشهر", fmt(thisMonth)],
-      ["الأسبوع الماضي", fmt(previousWeek)],
-      ["متوسط الجلسة", fmt(sessions ? Math.round(total / sessions) : 0)],
-      ["أيام النشاط", activeDays.length],
-      ["أطول سلسلة", bestRun + " يوم"],
-    ];
-
-    el.innerHTML = `<div class="level"><strong>✦ المستوى ${1 + Math.floor(total / 150)}</strong> · ${sessions} جلسات مكتملة<progress value="${xp}" max="150"></progress>${total} نقطة تركيز · تبقّى ${150 - xp} للمستوى التالي</div>
-<div class="summary"><div>🔥<b>${streak}</b>أيام متتالية</div><div>📚<b>${fmt(total)}</b>وقت التركيز</div><div>⏰<b>${fmt(longest)}</b>أطول جلسة</div></div>
-<div class="roomHead"><strong>هذا الأسبوع</strong><small>${fmt(week.reduce((a, b) => a + b, 0))}</small></div>
-<svg viewBox="0 0 324 135" role="img" aria-label="دقائق التركيز من الإثنين إلى الأحد" direction="ltr">
-${[0, 1, 2, 3].map((i) => `<path d="M28 ${100 - i * 26}h282" stroke="var(--border)"/><text x="13" y="${104 - i * 26}">${(max * i) / 3}</text>`).join("")}
-<polyline points="${week
-      .slice(0, today + 1)
-      .map((_, i) => x(i) + "," + y(i))
-      .join(
-        " ",
-      )}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
-${["إث", "ث", "أر", "خ", "ج", "س", "أح"].map((d, i) => `<text x="${x(i)}" y="124">${d}</text>${i <= today ? `<circle cx="${x(i)}" cy="${y(i)}" r="5" fill="${i === today ? "var(--primary)" : "var(--surface)"}" stroke="var(--ink)" stroke-width="2"/><text x="${x(i)}" y="${y(i) - 10}">${week[i]}</text>` : ""}`).join("")}</svg>
-<div class="focusMetrics">${metrics.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join("")}</div>
-<small>دقائق الجلسات المكتملة · نقطة لكل دقيقة، منفصلة عن ترتيب المهام.</small>${pending().length ? "<p>بعض الجلسات بانتظار المزامنة</p>" : ""}`;
+    if (expected !== account || el !== $("studyStats")) return;
+    const stats = await call("stats");
+    if (el === $("studyStats")) showFocus(el, stats, pending().length);
   } catch {
-    el.textContent = "تعذّر تحميل إحصائيات التركيز.";
+    el.innerHTML =
+      'تعذّر تحميل إحصائيات التركيز. <button type="button">إعادة المحاولة</button>';
+    el.querySelector("button").onclick = profileStats;
   }
 }

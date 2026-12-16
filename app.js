@@ -1,6 +1,14 @@
+import { metrics } from "./src/profile.js";
+import "./src/profile.css";
 import { scoreDay } from "./src/score-day.js";
 import { participation } from "./src/participation.js";
-import { localDay, windows, reminders, reconcile } from "./src/reminders.js";
+import {
+  localDay,
+  windows,
+  reader,
+  reminders,
+  reconcile,
+} from "./src/reminders.js";
 import {
   leaveRoom,
   roomView,
@@ -196,62 +204,53 @@ function profile() {
     user.user_metadata?.full_name ||
     "عضو";
   const role = owner() ? "المشرف العام" : staff() ? "مشرف" : "عضو";
-  const completed = data?.tasks.filter((t) => t.done).length || 0;
+  const list = data?.tasks || [],
+    left = list.filter((t) => !t.done);
+  const count = list.length - left.length;
+  const percent = list.length ? Math.round((100 * count) / list.length) : 0;
+  const overview = list.length
+    ? `<section class="taskOverview">
+    <div class="dailyRing" style="--amount:${percent}%"><bdi>${percent}%</bdi></div>
+    <div><h3>إنجاز اليوم</h3><p>المهام المكتملة <bdi>${count} / ${list.length}</bdi></p>
+    <p>النقاط <b>${count * 10}</b> · الترتيب <b>${rank?.place || "—"}</b></p></div></section>
+    ${left.length ? `<details class="remaining"><summary>المهام المتبقية (${left.length}) · ${left.length * 10} نقطة</summary><ul>${left.map((t) => "<li>" + esc(t.title) + "</li>").join("")}</ul></details>` : "<p>أتممت كل مهام اليوم.</p>"}
+    <small>يبدأ يوم جديد للمهام الساعة 01:00 بتوقيت المغرب.</small>`
+    : "";
   open(
     "ملفي الشخصي",
-    '<div class="identity"><span class="tile">' +
-      icon("circle-user-round") +
-      "</span><h3>" +
-      esc(name) +
-      '</h3><small dir="ltr">' +
-      esc(user.email) +
-      "</small><strong>" +
-      role +
-      "</strong></div>" +
-      (data
-        ? '<div class="summary"><div>المهام<b>' +
-          completed +
-          " / " +
-          data.tasks.length +
-          "</b></div><div>النقاط<b>" +
-          completed * 10 +
-          "</b></div><div>الترتيب<b>" +
-          (rank?.place || "—") +
-          "</b></div></div>"
-        : "") +
-      (data?.tasks.length
-        ? '<div class="completionBar">إنجاز اليوم · ' +
-          Math.round((completed / data.tasks.length) * 100) +
-          '%<progress max="' +
-          data.tasks.length +
-          '" value="' +
-          completed +
-          '" aria-label="إنجاز اليوم"></progress></div>'
-        : "") +
-      '<div class="summary" id="myScores"></div><section id="studyStats">جارٍ تحميل إحصائيات التركيز…</section>' +
-      (data && !owner()
-        ? btn("feedback", "إرسال ملاحظة", "message-square", "wide") +
-          btn("mine", "ملاحظاتي والردود", "book-open", "wide") +
-          "<small>تُسجَّل مدة النشاط التقريبية للإدارة العامة، وتتوقف عند مغادرة الصفحة أو بعد دقيقة من الخمول.</small>"
-        : "") +
-      btn("out", "تسجيل الخروج", "log-out", "wide"),
+    `<div class="personalReport">
+  <div class="profileHeading"><div><h3>${esc(name)}</h3><small dir="ltr">${esc(user.email)}</small></div><span>${role}</span></div>
+  ${overview}
+  <section id="myScores">جارٍ تحميل النقاط…</section>
+  <section id="studyStats">جارٍ تحميل إحصائيات التركيز…</section>
+  ${data && !owner() ? btn("feedback", "إرسال ملاحظة", "", "wide") + btn("mine", "ملاحظاتي والردود", "", "wide") + "<small>تُسجَّل مدة النشاط التقريبية للإدارة العامة، وتتوقف عند مغادرة الصفحة أو بعد دقيقة من الخمول.</small>" : ""}
+  ${btn("out", "تسجيل الخروج", "", "wide")}
+  </div>`,
   );
+  modal.scrollTop = 0;
   profileStats();
   const historic = $("#myScores");
-  if (historic)
-    unwrap(db.rpc("my_task_stats"))
-      .then((stats) => {
-        if (!historic.isConnected || !Number.isFinite(stats?.total)) return;
-        historic.innerHTML =
-          "<div>مجموع النقاط<b>" +
-          num(stats.total) +
-          "</b></div><div>أفضل يوم<b>" +
-          num(stats.best) +
-          "</b></div><div>أيام الإنجاز<b>" +
-          num(stats.days) +
-          "</b></div>";
-      })
-      .catch(() => {});
+  async function loadScores() {
+    historic.textContent = "جارٍ تحميل النقاط…";
+    try {
+      const stats = await unwrap(db.rpc("my_task_stats"));
+      if (!historic.isConnected) return;
+      if (!Number.isFinite(stats?.total)) throw Error("scores");
+      historic.innerHTML = `<h4>سجلّ المهام</h4><div class="profileGrid">${metrics(
+        [
+          ["مجموع النقاط", num(stats.total)],
+          ["أفضل يوم", num(stats.best)],
+          ["أيام الإنجاز", num(stats.days)],
+        ],
+      )}</div>
+      ${stats.days ? `<p>متوسط النقاط في أيام الإنجاز <b>${num(Math.round(stats.total / stats.days))}</b></p>` : "<p>سجّل أول إنجاز لتبدأ متابعة نقاطك.</p>"}`;
+    } catch {
+      historic.innerHTML =
+        'تعذّر تحميل النقاط. <button type="button">إعادة المحاولة</button>';
+      historic.querySelector("button").onclick = loadScores;
+    }
+  }
+  loadScores();
 }
 function completeProfile() {
   main.innerHTML =
@@ -309,7 +308,8 @@ function quote() {
         ? `<p>${esc(digits(hadith.text))}</p><small>الأربعون النووية · الحديث ${num(hadith.number)}</small>`
         : "<p>جارٍ التحميل…</p>");
 }
-let quoteDay, quoteRequest = 0;
+let quoteDay,
+  quoteRequest = 0;
 async function fetchQuote() {
   quoteDay = scoreDay(new Date(), 0);
   const sequence = ++quoteRequest;
@@ -317,10 +317,12 @@ async function fetchQuote() {
     version = epoch;
   try {
     const next = await api();
-    if (sequence !== quoteRequest || version !== epoch || data?.day !== day) return;
+    if (sequence !== quoteRequest || version !== epoch || data?.day !== day)
+      return;
     hadith = next;
   } catch {
-    if (sequence !== quoteRequest || version !== epoch || data?.day !== day) return;
+    if (sequence !== quoteRequest || version !== epoch || data?.day !== day)
+      return;
     hadith = false;
   }
   if (data?.day === day) quote();
@@ -459,7 +461,7 @@ function row(t) {
  <span>${esc(t.title)}${t.ref ? `<small>${(t.refs || [t.ref]).map((r) => esc(chapters[parsePassage(r).id - 1][0]) + " · <bdi>" + esc(r.split(":")[1]) + "</bdi>").join("، ")}</small>` : ""}</span>
  ${t.reading && !t.done ? '<small class="tag">السورة والآيات</small>' : ""}
  <span class="circle">${t.done ? icon("check") : ""}</span></button>
- ${t.ref ? btn("read-" + t.id, "التفسير", "book-open", "link") : ""}</div>`;
+ ${t.ref ? btn("read-" + t.id, "فوائد وتدبّرات", "book-open", "link") : ""}</div>`;
 }
 function progressLabel(n, total) {
   return n === total && n
@@ -765,7 +767,8 @@ function reading(task) {
  <label>السورة والآيات<input id="passage" dir="auto" name="passage" required maxlength="100" autocomplete="off" value="${esc(task.ref)}" placeholder="محمد 9-21"></label>
  <div id="suggest" aria-live="polite"></div>
  <p>مثال: سورة محمد 9-21 أو <bdi>47:9-21</bdi></p>
- <button class="wide primary">حفظ الورد وعرض التفسير</button></form>`,
+ <button class="wide primary">حفظ الورد وعرض الفوائد</button>
+ ${!task.done && !task.advanced ? btn("eighth-" + task.id, "لم أقرأ بعد، أريد قراءة ثُمن حزب", "", "wide") : ""}</form>`,
   );
   $("#passage").oninput = () => {
     $("#suggest").innerHTML = suggest($("#passage").value)
@@ -805,32 +808,57 @@ async function lessons(t) {
         "</select></label>"
       : "<h3>" + esc(label(passages[0])) + "</h3>";
   open(
-    "تفسير السعدي",
+    "فوائد وتدبّرات",
     picker +
       '<div id="tafsirBody"></div>' +
       btn("changeRef-" + t.id, "تعديل الورد", "pencil", "wide"),
   );
+  modal.scrollTop = 0;
   const container = $("#tafsirBody"),
     selector = $("#tafsirPassage");
   async function load() {
     const { ref, id, start } = passages[selector?.selectedIndex ?? 0];
     container.innerHTML =
-      '<p id="answer" aria-live="polite">جارٍ تحميل التفسير…</p>' +
+      '<div id="answer" aria-live="polite">جارٍ تحميل الفوائد والتدبّرات…</div>' +
       '<button type="button" class="link" hidden>إعادة المحاولة</button>' +
       '<small><a href="https://quran.com/ar/' +
       id +
       "/" +
       start +
-      '/tafsirs/91" target="_blank" rel="noreferrer">المصدر · تفسير السعدي على موقع القرآن الكريم</a></small>';
-    const answer = container.querySelector("p"),
+      '/tafsirs/91" target="_blank" rel="noreferrer">للمراجعة · تفسير السعدي</a></small>';
+    const answer = container.querySelector("#answer"),
       retry = container.querySelector("button");
     retry.onclick = load;
     try {
-      answer.textContent = digits((await api(ref)).text);
+      const result = await api(ref);
+      if (!answer.isConnected) return;
+      const line = (s) => esc(digits(s));
+      const points = (items) =>
+        "<ul>" +
+        items.map((s) => "<li>" + line(s) + "</li>").join("") +
+        "</ul>";
+      if (
+        result.ref !== ref ||
+        !result.meaning ||
+        !result.action ||
+        !result.benefits?.length ||
+        !result.reflections?.length
+      )
+        throw Error("invalid");
+      answer.innerHTML =
+        "<h4>المعنى باختصار</h4><p>" +
+        line(result.meaning) +
+        "</p><h4>فوائد</h4>" +
+        points(result.benefits) +
+        "<h4>تدبّرات</h4>" +
+        points(result.reflections) +
+        '<section class="practice"><h4>تطبيق اليوم</h4><p>' +
+        line(result.action) +
+        "</p></section>";
     } catch (e) {
       answer.textContent = /^[ء-ي]/.test(e.message)
         ? e.message
-        : "تعذّر تحميل التفسير حاليًا.";
+        : "تعذّر تحميل الفوائد حاليًا. وردك محفوظ.";
       retry.hidden = false;
     }
   }
@@ -937,6 +965,8 @@ document.addEventListener("click", async (e) => {
     input.focus();
     return;
   }
+  if (a === "eighth" && t?.reading && !t.done && !t.advanced)
+    return reader(readerOptions(), t, "quran").show();
   if (a === "read") return lessons(t);
   if (a === "changeRef") return reading(t);
   if (a === "edit" || a === "add")
@@ -1238,12 +1268,24 @@ function journal() {
  <button class="wide primary">إرسال للمشرفين</button></form>`,
   );
 }
+function readerOptions() {
+  return {
+    state: data,
+    open,
+    api,
+    save: sync,
+    escape: esc,
+    dialog: modal,
+    reading,
+    lessons,
+  };
+}
 function mountReminders() {
   const host = $("#reminders");
   if (!host) return;
   host.replaceChildren();
   currentWindow = windows().join();
-  reminders({ state: data, open, api, save: sync, escape: esc, dialog: modal });
+  reminders(readerOptions());
 }
 function refreshDay() {
   if (!document.hidden && data && quoteDay !== scoreDay(new Date(), 0)) {

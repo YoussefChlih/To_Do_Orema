@@ -40,8 +40,29 @@ function request(passage, authorization = "Bearer mock") {
     res,
   ).then(() => res);
 }
-it("authenticates, strips markup, returns direct source text and coalesces repeated requests", async () => {
-  const f = vi.fn(async (url) => {
+it("authenticates, strips markup, returns focused lessons and coalesces repeated requests", async () => {
+  vi.stubEnv("GEMINI_API_KEY", "test-key");
+  const summary = {
+    meaning: "معنى موجز",
+    benefits: ["فائدة محددة"],
+    reflections: ["ماذا أفعل؟"],
+    action: "تطبيق عملي",
+  };
+  const f = vi.fn(async (url, options) => {
+    if (url.includes("generateContent")) {
+      expect(options.headers["x-goog-api-key"]).toBe("test-key");
+      expect(JSON.parse(options.body).contents[0].parts[0].text).toBe(
+        "47:9-10\nتفسير 47:9\n\nتفسير 47:10",
+      );
+      return Response.json({
+        candidates: [
+          {
+            finishReason: "STOP",
+            content: { parts: [{ text: JSON.stringify(summary) }] },
+          },
+        ],
+      });
+    }
     if (url.endsWith("/user")) return Response.json({ id: "test" });
     const ref = url.split("/").pop();
     return Response.json({
@@ -56,13 +77,17 @@ it("authenticates, strips markup, returns direct source text and coalesces repea
   expect((await request("47:9", "")).statusCode).toBe(401);
   expect((await request("47:99")).statusCode).toBe(400);
   const results = await Promise.all([request("47:9-10"), request("محمد ٩-١٠")]);
-  expect(results[1].value.text).toBe("تفسير 47:9\n\nتفسير 47:10");
+  expect(results[1].value).toEqual({ ref: "47:9-10", ...summary });
+  expect(
+    f.mock.calls.filter(([url]) => url.includes("generateContent")),
+  ).toHaveLength(1);
   expect(results[0].value).toEqual(results[1].value);
   expect(
     f.mock.calls.filter(([url]) => url.includes("/tafsirs/91/")),
   ).toHaveLength(2);
 });
 it("handles timeouts without inventing a commentary", async () => {
+  vi.stubEnv("GEMINI_API_KEY", "test-key");
   vi.stubGlobal("fetch", async (url) => {
     if (url.endsWith("/user")) return Response.json({ id: "test" });
     throw new DOMException("timeout", "TimeoutError");
@@ -85,4 +110,38 @@ it("shares daily hadith", async () => {
   expect(b).toEqual(await dailyHadith("male"));
   expect(a.number).not.toBe(b.number);
   expect(f).toHaveBeenCalledTimes(1);
+});
+
+it("offers practical reflections for Muhammad 38 even if generation is offline", async () => {
+  vi.stubEnv("GEMINI_API_KEY", "");
+  vi.stubGlobal("fetch", async () => Response.json({ id: "sample" }));
+  const response = await request("محمد 38");
+  expect(response.value.benefits.length).toBe(2);
+  expect(response.value.reflections[0]).toContain("؟");
+  expect(response.value.action).toContain("وجبة");
+  expect((await request("محمد 37")).statusCode).toBe(503);
+});
+
+it("rejects unstructured results and permits a retry for the same passage", async () => {
+  vi.stubEnv("GEMINI_API_KEY", "test-key");
+  let count = 0;
+  vi.stubGlobal("fetch", async (url) => {
+    if (url.endsWith("/user")) return Response.json({ id: "other" });
+    if (url.includes("tafsirs/91"))
+      return Response.json({
+        tafsir: { resource_id: 91, verses: { "2:3": {} }, text: "نص للتجربة" },
+      });
+    count++;
+    const text = JSON.stringify({
+      meaning: count === 1 ? "إليك تفسير مؤثر" : "خلاصة الآية",
+      benefits: ["فائدة"],
+      reflections: ["سؤال للتدبر؟"],
+      action: "عمل اليوم",
+    });
+    return Response.json({
+      candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }],
+    });
+  });
+  expect((await request("2:3")).statusCode).toBe(502);
+  expect((await request("2:3")).value.meaning).toBe("خلاصة الآية");
 });

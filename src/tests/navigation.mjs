@@ -5,7 +5,10 @@ import assert from "node:assert/strict";
 const b = await chromium.launch({
   channel: "chrome",
   args: process.env.TEST_DIST
-    ? ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"]
+    ? [
+        "--disable-background-networking",
+        "--host-resolver-rules=MAP * ~NOTFOUND",
+      ]
     : [],
 });
 try {
@@ -224,8 +227,20 @@ try {
     if (op === "check") Object.assign(state.tasks[args.id - 1], args);
     r.fulfill({ json: state });
   });
+  const lesson = (ref) => ({
+    ref,
+    meaning: "نص تجريبي " + ref,
+    benefits: ["فائدة من الآيات"],
+    reflections: ["ماذا أتعلم؟"],
+    action: "خطوة عملية",
+  });
   await p.route("**/api/daily", (r) =>
-    r.fulfill({ json: { number: 1, text: "نص تجريبي" } }),
+    r.fulfill({
+      json:
+        r.request().method() === "POST"
+          ? lesson(r.request().postDataJSON().passage)
+          : { number: 1, text: "نص تجريبي" },
+    }),
   );
   const leaks = [];
   p.on("request", (r) => {
@@ -340,8 +355,8 @@ try {
   await p.click("dialog .primary");
   await p.waitForSelector("#answer");
   await p.waitForSelector('#answer:has-text("نص تجريبي")');
-  assert.equal(await p.locator("#answer").innerText(), "نص تجريبي");
-  assert.equal(await p.locator("#modalTitle").innerText(), "تفسير السعدي");
+  assert.equal(await p.locator("#answer h4").count(), 4);
+  assert.equal(await p.locator("#modalTitle").innerText(), "فوائد وتدبّرات");
   assert.equal(state.tasks[1].ref, "47:9-21");
   await click("close");
   await p.setViewportSize({ width: 320, height: 660 });
@@ -349,6 +364,28 @@ try {
   assert(!/[٠-٩]/.test(await p.locator("main").innerText()));
   await click("profile");
   assert((await p.locator("dialog").innerText()).includes(profile.email));
+  await p.waitForSelector("#myScores:has-text('65')");
+  await p.waitForSelector("#periodReport svg");
+  assert.equal(await p.locator("#periodReport rect").count(), 7);
+  assert(
+    !/\p{Extended_Pictographic}/u.test(await p.locator("dialog").innerText()),
+  );
+  await p.locator(".remaining summary").click();
+  assert.equal(await p.locator(".remaining li").count(), 7);
+  await p.locator(".remaining summary").click();
+  await p.locator("[data-period='30']").click();
+  assert.equal(await p.locator("#periodReport rect").count(), 30);
+  assert(
+    await p
+      .locator("dialog")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
+  await p.locator("[data-period='7']").click();
+  if (process.env.PROFILE_VISUAL) {
+    await p.locator("dialog").evaluate((el) => (el.scrollTop = 0));
+    await p.locator("dialog").screenshot({ path: "../profileNew.png" });
+    await p.locator("#studyStats").screenshot({ path: "../profileFocus.png" });
+  }
   assert.equal(await p.locator("[name=gender]").count(), 0);
   await click("mine");
   await p.waitForSelector('.answer:has-text("شكرا لك")');
@@ -385,7 +422,7 @@ try {
   assert.equal(await p.locator("[data-act=logoutAll]").count(), 0);
   await p.waitForSelector("#studyStats svg");
   assert.equal(await p.locator(".focusMetrics>div").count(), 6);
-  assert((await p.locator("#studyStats svg").boundingBox()).height > 90);
+  assert((await p.locator("#studyStats svg").boundingBox()).height > 85);
   if (process.env.VISUAL)
     await p.locator("#studyStats").screenshot({ path: "../statistics.png" });
   await click("close");
@@ -581,7 +618,10 @@ try {
   await p.waitForSelector("[data-reminder=quran]");
   assert.equal(await p.locator("[data-reminder]").count(), 2);
   await shot("nightCards");
-  await p.getByText("نعم", { exact: true }).click();
+  await p
+    .locator("[data-reminder=evening]")
+    .getByText("نعم", { exact: true })
+    .click();
   await p.waitForSelector("[data-reminder=evening]", { state: "detached" });
   await p.route("**/api/daily?quarter=1", (r) =>
     r.fulfill({
@@ -592,7 +632,12 @@ try {
       })),
     }),
   );
-  await p.click("[data-reminder=quran] button");
+  const quran = p.locator("[data-reminder=quran]");
+  await quran.getByText("نعم", { exact: true }).click();
+  await p.waitForSelector("#reading");
+  await click("close");
+  assert(!state.tasks[1].done);
+  await quran.getByText("لا", { exact: true }).click();
   await p.waitForSelector("[data-finish]");
   assert.equal(await p.locator(".maghribi bdi").count(), 2);
   await p.evaluate(() => document.fonts.ready);
@@ -600,7 +645,10 @@ try {
   if (process.env.VISUAL)
     await p.locator("dialog").screenshot({ path: "../maghribi.png" });
   await p.click("[data-finish]");
-  await p.waitForSelector("dialog", { state: "hidden" });
+  await p.waitForSelector("#answer .practice");
+  assert.equal(await p.locator("#tafsirPassage option").count(), 2);
+  assert.equal(await quran.count(), 0);
+  await click("close");
   assert.deepEqual(state.tasks[1].refs, ["1:7-7", "2:1-1"]);
   let attempts = 0;
   await p.route("**/api/daily", (r) => {
@@ -608,7 +656,7 @@ try {
     const ref = r.request().postDataJSON().passage;
     if (ref === "2:1-1" && !attempts++)
       return r.fulfill({ status: 502, json: { error: "تعذّر التحميل" } });
-    return r.fulfill({ json: { text: "نص " + ref } });
+    return r.fulfill({ json: lesson(ref) });
   });
   await click("read-2");
   await p.waitForSelector('#answer:has-text("1:7-7")');

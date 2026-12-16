@@ -714,16 +714,11 @@ body:has(dialog[open]) {
   color: var(--ink);
   border-color: var(--ink);
 }
-.identity,
 .summary {
   text-align: center;
   overflow-wrap: anywhere;
 }
-.identity .tile {
-  margin: 12px auto;
-  background: var(--tint);
-  color: var(--ink);
-}
+
 .summary {
   display: flex;
   justify-content: space-around;
@@ -1378,13 +1373,6 @@ body:has(dialog[open]) {
   display: none;
 }
 
-#myScores:empty {
-  display: none;
-}
-#myScores > div {
-  font-size: 0.8rem;
-  padding: 8px 3px;
-}
 #box .comment textarea {
   display: block;
   width: 100%;

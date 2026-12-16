@@ -23,7 +23,11 @@ export default defineConfig(({ mode }) => {
           ];
         },
         configureServer(server) {
-          Object.assign(process.env, env);
+          Object.assign(
+            process.env,
+            env,
+            loadEnv(mode, process.cwd(), "GEMINI_"),
+          );
           server.middlewares.use(async (req, res, next) => {
             if (req.url?.split("?")[0] === "/api/daily")
               return (await server.ssrLoadModule("/api/daily.js")).default(
