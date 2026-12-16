@@ -1,0 +1,170 @@
+main:has(.access) {
+  padding-block: clamp(16px, 5vh, 70px);
+}
+.access.card {
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  max-width: 930px;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 28px;
+  box-shadow: 0 20px 64px #153e3010;
+}
+.welcome {
+  position: relative;
+  isolation: isolate;
+  padding: 55px 9% 290px;
+  background: linear-gradient(145deg, var(--scene), var(--glow));
+  color: white;
+  overflow: hidden;
+}
+.welcome:before,
+.welcome:after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  z-index: -1;
+}
+.welcome:before {
+  opacity: 0.15;
+  background: repeating-radial-gradient(
+    circle at 0 100%,
+    transparent 0 26px,
+    #fff 27px,
+    transparent 28px
+  );
+}
+.welcome:after {
+  background: url(/dawn.svg) bottom left/100% auto no-repeat;
+}
+[data-style="flower"] .welcome:after {
+  background-image: url(/blossom.svg);
+}
+.welcome span {
+  color: #ffedb7;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.welcome h1 {
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.welcome p {
+  color: white;
+  max-width: 26ch;
+  margin: 0;
+}
+#auth {
+  padding: 32px clamp(22px, 4vw, 48px);
+  align-self: center;
+  min-width: 0;
+}
+#auth .tabs {
+  margin-bottom: 18px;
+}
+#auth .tabs [aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 2px 5px #0001;
+}
+#auth .entry {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 5px;
+  background: var(--surface);
+  border: 1px solid
+    color-mix(in srgb, var(--text-secondary) 48%, var(--surface));
+  border-radius: 13px;
+  padding-inline: 13px 4px;
+  color: var(--ink);
+}
+#auth .entry input {
+  min-width: 0;
+  padding: 8px;
+  margin: 0;
+  outline: none;
+  border: none;
+  color: var(--text-primary);
+  background: transparent;
+  font-weight: 500;
+}
+#auth .entry input::placeholder {
+  color: var(--text-secondary);
+}
+#auth .entry:focus-within,
+#auth button:focus-visible,
+#auth .gender label:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+#auth .round {
+  background: transparent;
+}
+#auth .link {
+  margin-inline-start: auto;
+}
+#auth .primary {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 750;
+  gap: 12px;
+  min-height: 50px;
+}
+#auth .primary:hover {
+  filter: brightness(1.1);
+}
+#auth .google:not(.hidden) {
+  display: flex;
+}
+@media (max-width: 760px) {
+  main:has(.access) {
+    padding-block: 14px 36px;
+  }
+  .access.card {
+    grid-template-columns: 100%;
+    max-width: 450px;
+    border-radius: 21px;
+  }
+  .welcome {
+    padding: 22px 5% 24px 36%;
+  }
+  .welcome:after {
+    background-size: auto 100%;
+    mask-image: linear-gradient(to right, black 28%, transparent 48%);
+  }
+  .welcome span {
+    font-size: 0.82rem;
+  }
+  .welcome h1 {
+    font-size: clamp(1rem, 5vw, 1.32rem);
+    margin: 4px 0 0;
+  }
+  .welcome p {
+    display: none;
+  }
+  #auth {
+    padding: 16px 5% 22px;
+  }
+  #auth .tabs {
+    margin-bottom: 10px;
+  }
+  #auth h2 {
+    font-size: 1.16rem;
+  }
+  #auth label,
+  #auth fieldset {
+    margin-top: 9px;
+  }
+  #auth .gender label {
+    margin-top: 0;
+  }
+  #auth .entry input {
+    min-height: 44px;
+  }
+  #auth .tabs button {
+    padding-inline: 4px;
+  }
+}

@@ -1,4 +1,4 @@
-import { metrics } from "./src/profile.js";
+import { metrics, dailyAward, rewards, clearChart } from "./src/profile.js";
 import "./src/profile.css";
 import { scoreDay } from "./src/score-day.js";
 import { participation } from "./src/participation.js";
@@ -13,6 +13,7 @@ import {
   leaveRoom,
   roomView,
   profileStats,
+  recapFocus,
   refresh,
   studyUser,
 } from "./src/study.js";
@@ -22,6 +23,7 @@ import { observeActivity, duration } from "./src/activity.js";
 import { timerView, mountTimer, bindTimer } from "./src/pomodoro.js";
 import "@fontsource-variable/vazirmatn";
 import "./style.css";
+import "./src/access.css";
 import {
   createElement,
   Sunrise,
@@ -54,6 +56,13 @@ import {
   Star,
   LockKeyhole,
   RefreshCw,
+  Mail,
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  Flame,
+  Award,
+  Target,
 } from "lucide";
 import { db, unwrap } from "./src/services/supabase/client.js";
 import {
@@ -108,6 +117,13 @@ const symbols = {
   Star,
   LockKeyhole,
   RefreshCw,
+  Mail,
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  Flame,
+  Award,
+  Target,
 };
 const rendered = new Map();
 function icon(name) {
@@ -164,7 +180,11 @@ function tools() {
       ? btn("profile", "ملفي الشخصي", "circle-user-round", "round")
       : "");
 }
+modal.addEventListener("close", () => {
+  if (!modal.open) clearChart();
+});
 function open(title, content) {
+  clearChart();
   modal.innerHTML = `<div class="line"><h2 id="modalTitle">${title}</h2>${btn("close", "إغلاق", "x", "round")}</div>${content}<p class="error" role="alert"></p>`;
   if (!modal.open) modal.showModal();
   modal.querySelector("input")?.focus();
@@ -193,8 +213,6 @@ document.addEventListener("change", (e) => {
   if (e.target.name !== "gender") return;
   choice = e.target.value;
   tools();
-  const title = $(".login .scene h1");
-  if (title) title.textContent = choice === "female" ? "أهلًا بكِ" : "أهلًا بك";
 });
 function profile() {
   const rank = data?.board.find((r) => r.mine);
@@ -220,6 +238,7 @@ function profile() {
     "ملفي الشخصي",
     `<div class="personalReport">
   <div class="profileHeading"><div><h3>${esc(name)}</h3><small dir="ltr">${esc(user.email)}</small></div><span>${role}</span></div>
+  <section id="rewards"></section>
   ${overview}
   <section id="myScores">جارٍ تحميل النقاط…</section>
   <section id="studyStats">جارٍ تحميل إحصائيات التركيز…</section>
@@ -236,6 +255,7 @@ function profile() {
       const stats = await unwrap(db.rpc("my_task_stats"));
       if (!historic.isConnected) return;
       if (!Number.isFinite(stats?.total)) throw Error("scores");
+      $("#rewards").innerHTML = rewards(stats, icon);
       historic.innerHTML = `<h4>سجلّ المهام</h4><div class="profileGrid">${metrics(
         [
           ["مجموع النقاط", num(stats.total)],
@@ -266,15 +286,24 @@ function auth(next = "login") {
   const signup = mode === "signup",
     reset = mode === "reset",
     change = mode === "change";
-  main.innerHTML = `<section class="login card">
- <div class="scene"><span>أوريما الرباط</span><h1>${root.dataset.style === "flower" ? "أهلًا بكِ" : "أهلًا بك"}</h1><p>خطوة صغيرة كل يوم</p></div>
- <form method="post" action="/" id="auth">
- ${reset || change ? "<h2>كلمة مرور جديدة</h2>" : '<div class="tabs">' + btn("login", "دخول", "", signup ? "" : "active") + btn("signup", "حساب جديد", "", signup ? "active" : "") + "</div>"}
- ${signup ? '<label>الاسم<input name="name" required maxlength="60" autocomplete="name"></label>' + stylePicker() : ""}
- ${change ? "" : '<label>البريد الإلكتروني<input type="email" id="authEmail" required dir="ltr" autocomplete="email"></label>'}
- ${reset ? "" : `<label>كلمة المرور<input type="password" dir="ltr" id="authPassword" required minlength="6" autocomplete="${signup || change ? "new" : "current"}"></label>`}
+  const heading = signup
+    ? "أنشئ حسابك"
+    : reset
+      ? "استعادة كلمة المرور"
+      : change
+        ? "كلمة مرور جديدة"
+        : "أهلًا بعودتك";
+  main.innerHTML = `<section class="access card">
+ <div class="welcome"><span>أوريما · فرع الرباط</span><h1>منظمة التجديد الطلابي</h1><p>وردك ومهامك وجلسات تركيزك في مكان واحد</p></div>
+ <form method="post" action="/" id="auth" aria-labelledby="accessTitle">
+ ${reset || change ? "" : `<div class="tabs" role="group" aria-label="الحساب"><button type="button" data-act="login" aria-pressed="${!signup}">دخول</button><button type="button" data-act="signup" aria-pressed="${signup}">حساب جديد</button></div>`}
+ <h2 id="accessTitle" tabindex="-1">${heading}</h2>
+ ${reset ? "<p>سنرسل رابط تغيير كلمة المرور إلى بريدك الإلكتروني.</p>" : ""}
+ ${signup ? '<label>الاسم<span class="entry">' + icon("circle-user-round") + '<input name="name" required maxlength="60" autocomplete="name"></span></label>' + stylePicker() : ""}
+ ${change ? "" : '<label>البريد الإلكتروني<span class="entry">' + icon("mail") + '<input type="email" id="authEmail" required dir="ltr" autocomplete="email" placeholder="name@example.com"></span></label>'}
+ ${reset ? "" : `<label for="authPassword">كلمة المرور${signup || change ? " (6 أحرف على الأقل)" : ""}</label><div class="entry">${icon("lock-keyhole")}<input type="password" dir="ltr" id="authPassword" required minlength="6" autocomplete="${signup || change ? "new-password" : "current-password"}">${btn("reveal", "إظهار كلمة المرور", "eye", "round")}</div>`}
  ${mode === "login" ? btn("reset", "نسيت كلمة المرور؟", "", "link") : ""}
- <button class="primary wide">${signup ? "إنشاء حساب" : reset ? "إرسال رابط التغيير" : change ? "حفظ كلمة المرور" : "تسجيل الدخول"}</button>
+ <button class="primary wide">${signup ? "إنشاء حساب" : reset ? "إرسال رابط التغيير" : change ? "حفظ كلمة المرور" : "تسجيل الدخول"} ${icon("arrow-left")}</button>
  ${reset ? btn("login", "العودة للدخول", "", "wide") : ""}
  ${!reset && !change ? btn("google", "المتابعة عبر جوجل", "", "wide google" + (google ? "" : " hidden")) : ""}
  <div role="alert" class="error"></div>
@@ -484,7 +513,7 @@ function tasks() {
  <section class="scene"><span>${icon("calendar-days")}${date}</span><h1>${num(n * 10)} <small>نقطة اليوم</small></h1>
  <div class="track"><div style="width:${total ? (n / total) * 100 : 0}%"></div></div>
  <p>${progressLabel(n, total)}</p></section>
- <section class="list"><div id="checkinSlot"></div><div id="reminders" dir="rtl"></div><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
+ <section class="list"><div id="recapSlot"></div><div id="checkinSlot"></div><div id="reminders" dir="rtl"></div><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
  <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
  <aside id="quote" class="card"></aside></div>`;
 }
@@ -873,6 +902,17 @@ document.addEventListener("click", async (e) => {
     id = rest.join("-");
   const t = data?.tasks.find((x) => x.id === Number(id));
   if (a === "close") return modal.close();
+  if (a === "reveal") {
+    const field = $("#authPassword");
+    const reveal = field.type === "password";
+    field.type = reveal ? "text" : "password";
+    button.setAttribute(
+      "aria-label",
+      reveal ? "إخفاء كلمة المرور" : "إظهار كلمة المرور",
+    );
+    button.innerHTML = icon(reveal ? "eye-off" : "eye");
+    return;
+  }
   if (a === "theme") {
     localStorage.theme = root.dataset.theme === "dark" ? "light" : "dark";
     return tools();
@@ -911,7 +951,10 @@ document.addEventListener("click", async (e) => {
     }
     return;
   }
-  if (["login", "signup", "reset"].includes(a)) return auth(a);
+  if (["login", "signup", "reset"].includes(a)) {
+    auth(a);
+    return $("#accessTitle").focus();
+  }
   if (a === "google") {
     try {
       await signInWithGoogle();
@@ -1248,7 +1291,29 @@ function canCheckIn() {
     localStorage.getItem(checkinKey()) !== localDay()
   );
 }
+function eveningRecap() {
+  const slot = $("#recapSlot");
+  if (!slot) return;
+  const tasks = data?.tasks || [];
+  const visible =
+    new Date().getHours() >= 19 && tasks.length && data.localDay === localDay();
+  const count = tasks.filter((t) => t.done).length;
+  const key = visible ? count + "/" + tasks.length : "";
+  if ((slot.dataset.key || "") === key) return;
+  slot.dataset.key = key;
+  const focus = slot.querySelector(".recapFocus");
+  const [symbol, label] = dailyAward(count, tasks.length);
+  slot.innerHTML = visible
+    ? `<button class="recap" type="button" data-act="profile"><i>${icon(symbol)}</i><span>حصيلة اليوم · ${label}<small><bdi dir="ltr">${count * 10} XP</bdi><span class="recapFocus"></span></small><small>عرض إحصائياتي وشاراتي</small></span>${icon("arrow-left")}</button>`
+    : "";
+  if (visible) {
+    const target = slot.querySelector(".recapFocus");
+    if (focus) target.replaceWith(focus);
+    else recapFocus(target);
+  }
+}
 function displayCheckIn() {
+  eveningRecap();
   const host = $("#checkinSlot");
   if (!host) return;
   const visible = canCheckIn();

@@ -58,27 +58,48 @@ export function metrics(rows) {
     )
     .join("");
 }
-function plot(values) {
-  const week = values.length === 7;
-  const step = 308 / values.length;
-  const width = step * (week ? 0.54 : 0.7);
-  const peak = Math.max(...values.map((v) => v.minutes), 1);
-  return `<svg viewBox="0 0 320 108" role="img" aria-label="دقائق التركيز اليومية من اليمين إلى اليسار">
- ${[30, 58, 86].map((y) => `<path d="M6 ${y}H314" stroke="var(--border)" stroke-dasharray="3 3"/>`).join("")}
- ${values
-   .map(({ date, minutes }, i) => {
-     const x = 314 - step * (i + 0.5),
-       height = minutes ? Math.max(3, (minutes / peak) * 66) : 2;
-     const color = !minutes
-       ? "var(--border)"
-       : minutes === peak
-         ? "var(--ink)"
-         : "color-mix(in srgb,var(--ink) 57%,var(--tint))";
-     return `<rect x="${x - width / 2}" y="${86 - height}" width="${width}" height="${height}" rx="${week ? 5 : 2}" fill="${color}"><title>${dateLabel(date)} · ${duration(minutes)}</title></rect>
- ${week ? `<text x="${x}" y="${79 - height}">${minutes}</text>` : ""}
- ${week || i % 5 === 0 || i === 29 ? `<text x="${x}" y="102">${Number(date.slice(-2))}</text>` : ""}`;
-   })
-   .join("")}</svg>`;
+export function dailyAward(done, total) {
+  if (!done) return ["target", "بانتظار أول إنجاز"];
+  if (done === total) return ["trophy", "يوم مكتمل"];
+  if (done * 2 >= total) return ["flame", "نصف الطريق"];
+  return ["award", "بداية موفّقة"];
+}
+export function experience(total) {
+  return {
+    level: Math.floor(total / 150) + 1,
+    progress: total % 150,
+    remaining: 150 - (total % 150),
+  };
+}
+export function rewards(stats, icon) {
+  const { level, progress, remaining } = experience(stats.total);
+  const goals = [
+    ["award", "البداية", stats.total, 10, "نقاط"],
+    ["flame", "المثابرة", stats.days, 7, "أيام إنجاز"],
+    ["trophy", "التميّز", stats.best, 70, "نقطة في يوم"],
+  ];
+  return `<div class="levelCard"><div class="crest" style="--percent:${(100 * progress) / 150}%">${icon("graduation-cap")}</div>
+ <div><h3>مستوى الإنجاز ${level}</h3><bdi dir="ltr">${stats.total} XP</bdi><small>باقي ${remaining} نقطة للمستوى التالي</small></div></div>
+ <div class="medals">${goals.map(([symbol, title, value, goal]) => `<div class="${value >= goal ? "won" : "locked"}"><i>${icon(symbol)}</i><b>${title}</b><small>${value >= goal ? "مكتسبة" : `<bdi>${value} / ${goal}</bdi>`}</small></div>`).join("")}</div>
+ <details><summary>كيف أكسب الشارات ونقاط الخبرة؟</summary><p>كل مهمة مكتملة تمنحك 10 نقاط خبرة. يرتفع مستواك كل 150 نقطة. إلغاء الإنجاز يخصم نقاطه.</p>${goals.map(([, title, , goal, unit]) => `<div class="reportLine">${title}<b>${goal} ${unit}</b></div>`).join("")}</details>`;
+}
+let activeChart;
+export function clearChart() {
+  activeChart?.destroy();
+  activeChart = undefined;
+}
+async function plot(canvas, values) {
+  clearChart();
+  if (!canvas) return;
+  try {
+    const { drawFocus } = await import("./focus-chart.js");
+    if (canvas.isConnected && canvas.closest("dialog")?.open)
+      activeChart = drawFocus(canvas, values);
+  } catch {
+    canvas.parentElement?.replaceWith(
+      "تعذّر عرض الرسم. يمكنك الاطّلاع على تفاصيل الأيام أدناه.",
+    );
+  }
 }
 export function showFocus(el, stats, unsaved) {
   const { days, day } = stats;
@@ -105,10 +126,10 @@ export function showFocus(el, stats, unsaved) {
    ["أطول سلسلة", report.record],
  ])}</div>
  <p>اليوم <b>${duration(Number(days[day] || 0))}</b> · هذا الشهر <b>${duration(report.month)}</b></p>
- <details><summary>المقارنة الأسبوعية ومستوى التركيز</summary>
+ <details><summary>المقارنة الأسبوعية</summary>
  <div class="reportLine">هذا الأسبوع منذ الإثنين<b>${duration(week(0))}</b></div>
  <div class="reportLine">الأسبوع الماضي كاملًا<b>${duration(week(7))}</b></div>
- <p>المستوى ${1 + Math.floor(total / 150)} · تبقى ${150 - (total % 150)} دقيقة للمستوى التالي.</p></details>
+ </details>
  <small>تُحتسب الجلسات المكتملة فقط، حسب يوم انتهائها بتوقيت المغرب. وقت التركيز لا يغيّر ترتيب المهام.</small>
  ${unsaved ? "<p>بعض الجلسات بانتظار المزامنة.</p>" : ""}`;
   const buttons = el.querySelectorAll("[data-period]");
@@ -130,13 +151,13 @@ export function showFocus(el, stats, unsaved) {
     el.querySelector("#periodReport").innerHTML =
       `<div aria-live="polite"><div class="periodTotal"><strong>${duration(total)}</strong> <small>${dateLabel(values[0].date)} – ${dateLabel(day)}</small></div>
  <p>${comparison}</p></div>
- ${total ? plot(values) : '<p class="noSessions">أكمل جلسة تركيز لتظهر دقائقك هنا.</p>'}
+ ${total ? '<div class="focusCanvas"><canvas role="img" aria-label="دقائق التركيز حسب اليوم من اليمين إلى اليسار"></canvas></div>' : '<p class="noSessions">أكمل جلسة تركيز لتظهر دقائقك هنا.</p>'}
  <div class="profileGrid">${metrics([
    ["أيام التركيز", active + " من " + n],
    ["متوسط اليوم", duration(Math.round(total / n))],
    ["أفضل يوم", total ? dateLabel(best.date) : "—"],
  ])}</div>
- <details><summary>تفاصيل الأيام بالدقائق</summary>
+ <p>المتوسط في أيام التركيز <b>${active ? duration(Math.round(total / active)) : "—"}</b> · أعلى مدة يومية <b>${duration(best.minutes)}</b></p><details><summary>تفاصيل الأيام بالدقائق</summary>
  ${values
    .slice()
    .reverse()
@@ -145,6 +166,7 @@ export function showFocus(el, stats, unsaved) {
        `<div class="reportLine"><span>${dateLabel(v.date)}</span><b>${v.minutes} د</b></div>`,
    )
    .join("")}</details>`;
+    plot(el.querySelector("canvas"), values);
   }
   buttons.forEach((b) => (b.onclick = () => display(Number(b.dataset.period))));
   display(7);

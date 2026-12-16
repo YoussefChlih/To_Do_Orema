@@ -388,26 +388,6 @@ dialog {
   color: var(--text-primary);
   font-weight: 450;
 }
-.login {
-  max-width: 840px;
-  margin: 5vh auto;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  overflow: hidden;
-  padding: 0;
-}
-.login .scene {
-  border-radius: 0;
-  padding: 56px 36px 250px;
-}
-.login .scene:before {
-  background-size: 100% auto;
-  mask-image: none;
-}
-.login form {
-  padding: 38px 30px;
-  align-self: center;
-}
 .tabs {
   background: var(--surface-secondary);
   border-radius: 16px;
@@ -585,31 +565,14 @@ body:has(dialog[open]) {
     gap: 0;
     font-size: 0.82rem;
   }
-  .dashboard,
-  .login {
+  .dashboard {
     display: flex;
     flex-direction: column;
     gap: 0;
     align-items: stretch;
   }
-  .scene,
-  .login .scene {
+  .scene {
     padding: 18px 6%;
-  }
-  .login {
-    margin: 1vh auto;
-    max-width: 450px;
-  }
-  .login .scene:before {
-    background-size: auto 100%;
-    mask-image: linear-gradient(to right, #000 33%, transparent 70%);
-  }
-  .login .scene {
-    padding-block: 24px;
-  }
-  .login form {
-    width: 100%;
-    padding: 24px;
   }
   .scene h1 {
     font-size: 2rem;
@@ -1287,12 +1250,7 @@ body:has(dialog[open]) {
   color: #e5799d;
   text-shadow: 6px -55px #b995da;
 }
-@media (min-width: 851px) {
-  [data-style="flower"] .login .scene:before {
-    background-size: 100% auto;
-    mask-image: none;
-  }
-}
+
 @media (max-width: 420px) {
   [data-style="flower"] .scene:before {
     background-size: 52% auto;

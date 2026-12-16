@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { focusReport } from "../../profile.js";
+import { focusReport, dailyAward, experience } from "../../profile.js";
 it("compares equal periods across a year boundary and keeps yesterday's streak", () => {
   const report = focusReport(
     {
@@ -49,4 +49,13 @@ it("keeps the longest streak after missing days and excludes older sessions", ()
     total: 20,
     best: { date: "2026-03-03" },
   });
+});
+
+it("derives XP and daily awards from saved results", () => {
+  expect(experience(0)).toEqual({ level: 1, progress: 0, remaining: 150 });
+  expect(experience(150)).toEqual({ level: 2, progress: 0, remaining: 150 });
+  expect(dailyAward(0, 0)[0]).toBe("target");
+  expect(dailyAward(4, 9)[0]).toBe("award");
+  expect(dailyAward(5, 9)[0]).toBe("flame");
+  expect(dailyAward(9, 9)[0]).toBe("trophy");
 });
