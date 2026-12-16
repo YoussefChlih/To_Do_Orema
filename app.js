@@ -651,25 +651,55 @@ function reading(task) {
   };
 }
 async function lessons(t) {
+  const passages = (t.refs?.length ? t.refs : [t.ref]).map(parsePassage);
+  const label = ({ id, start, end }) =>
+    "سورة " +
+    chapters[id - 1][0] +
+    " · " +
+    (start === end ? start : start + "–" + end);
+  const picker =
+    passages.length > 1
+      ? '<label>اختر السورة والآيات<select id="tafsirPassage">' +
+        passages
+          .map(
+            (p, i) =>
+              '<option value="' + i + '">' + esc(label(p)) + "</option>",
+          )
+          .join("") +
+        "</select></label>"
+      : "<h3>" + esc(label(passages[0])) + "</h3>";
   open(
     "تفسير السعدي",
-    `<h3>سورة ${chapters[parsePassage(t.ref).id - 1][0]} · <bdi>${t.ref.split(":")[1]}</bdi></h3>
- <p id="answer" aria-live="polite">جارٍ تحميل التفسير…</p>
- <small><a href="https://quran.com/ar/${t.ref.split("-")[0].replace(":", "/")}/tafsirs/91" target="_blank" rel="noreferrer">المصدر · تفسير السعدي على موقع القرآن الكريم</a>.</small>
- ${btn("changeRef-" + t.id, "تعديل الورد", "pencil", "wide")}`,
+    picker +
+      '<div id="tafsirBody"></div>' +
+      btn("changeRef-" + t.id, "تعديل الورد", "pencil", "wide"),
   );
-  const el = $("#answer");
-  try {
-    el.textContent = digits((await api(t.ref)).text);
-  } catch (e) {
-    el.textContent = /^[ء-ي]/.test(e.message)
-      ? e.message
-      : "تعذّر تحميل التفسير حاليًا.";
-    el.insertAdjacentHTML(
-      "afterend",
-      btn("read-" + t.id, "إعادة المحاولة", "", "link"),
-    );
+  const container = $("#tafsirBody"),
+    selector = $("#tafsirPassage");
+  async function load() {
+    const { ref, id, start } = passages[selector?.selectedIndex ?? 0];
+    container.innerHTML =
+      '<p id="answer" aria-live="polite">جارٍ تحميل التفسير…</p>' +
+      '<button type="button" class="link" hidden>إعادة المحاولة</button>' +
+      '<small><a href="https://quran.com/ar/' +
+      id +
+      "/" +
+      start +
+      '/tafsirs/91" target="_blank" rel="noreferrer">المصدر · تفسير السعدي على موقع القرآن الكريم</a></small>';
+    const answer = container.querySelector("p"),
+      retry = container.querySelector("button");
+    retry.onclick = load;
+    try {
+      answer.textContent = digits((await api(ref)).text);
+    } catch (e) {
+      answer.textContent = /^[ء-ي]/.test(e.message)
+        ? e.message
+        : "تعذّر تحميل التفسير حاليًا.";
+      retry.hidden = false;
+    }
   }
+  if (selector) selector.onchange = load;
+  await load();
 }
 document.addEventListener("click", async (e) => {
   const button = e.target.closest("[data-act]");

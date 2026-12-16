@@ -439,6 +439,9 @@ try {
   );
   await click("close");
   assert.equal(await p.locator(".eveningCard").count(), 0);
+  await p.reload();
+  await p.waitForSelector(".task");
+  assert.equal(await p.locator(".eveningCard").count(), 0);
   await p.evaluate(() => localStorage.removeItem("orema-checkin-test"));
   for (const role of ["admin", "superadmin"]) {
     state.role = role;
@@ -453,6 +456,9 @@ try {
   await p.reload();
   await p.waitForSelector(".eveningCard");
   await click("skipJournal");
+  await p.reload();
+  await p.waitForSelector(".task");
+  assert.equal(await p.locator(".eveningCard").count(), 0);
   await at(23);
   await p.waitForSelector("[data-reminder=quran]");
   assert.equal(await p.locator("[data-reminder]").count(), 2);
@@ -460,14 +466,40 @@ try {
   await p.getByText("نعم", { exact: true }).click();
   await p.waitForSelector("[data-reminder=evening]", { state: "detached" });
   await p.route("**/api/daily?quarter=1", (r) =>
-    r.fulfill({ json: [1, 2, 3, 4].map((a) => ({ s: 1, a, text: "اختبار" })) }),
+    r.fulfill({
+      json: [1, 2, 3, 4].map((a) => ({
+        s: a === 1 ? 1 : 2,
+        a: a === 1 ? 7 : a - 1,
+        text: "اختبار",
+      })),
+    }),
   );
   await p.click("[data-reminder=quran] button");
   await p.waitForSelector("[data-finish]");
   assert.equal(await p.locator(".reader bdi").count(), 2);
   await p.click("[data-finish]");
   await p.waitForSelector("dialog", { state: "hidden" });
-  assert.equal(state.tasks[1].ref, "1:1-2");
+  assert.deepEqual(state.tasks[1].refs, ["1:7-7", "2:1-1"]);
+  let attempts = 0;
+  await p.route("**/api/daily", (r) => {
+    const ref = r.request().postDataJSON().passage;
+    if (ref === "2:1-1" && !attempts++)
+      return r.fulfill({ status: 502, json: { error: "تعذّر التحميل" } });
+    return r.fulfill({ json: { text: "نص " + ref } });
+  });
+  await click("read-2");
+  await p.waitForSelector('#answer:has-text("1:7-7")');
+  await p.selectOption("#tafsirPassage", "1");
+  await p.waitForSelector('#answer:has-text("تعذّر التحميل")');
+  await p.click("#tafsirBody button");
+  await p.waitForSelector('#answer:has-text("2:1-1")');
+  assert.equal(
+    await p.locator("#tafsirBody a").getAttribute("href"),
+    "https://quran.com/ar/2/1/tafsirs/91",
+  );
+  await click("close");
+  assert.equal(state.tasks[1].ref, "1:7-7");
+
   assert.equal(await p.locator("[data-reminder]").count(), 0);
   assert.deepEqual(errors, []);
   console.log("Mobile and desktop smoke passed");
