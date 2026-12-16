@@ -251,6 +251,45 @@ try {
   assert(room[1].focusing);
   assert.deepEqual(Object.keys(room[1]).sort(), ["focusing", "mine", "name"]);
   await assert.rejects(db.query("select * from orema_private.study_log"));
+  await db.exec("reset role");
+  await db.exec(readFileSync("supabase/migrations/010_reminders.sql", "utf8"));
+  await as(3);
+  const local = async (args = {}, op = "state") =>
+    (
+      await db.query(
+        "select public.daily_local($1,$2,(now() at time zone 'UTC')::date) as x",
+        [op, JSON.stringify({ day, ...args })],
+      )
+    ).rows[0].x;
+  const q = (await local()).tasks.find((t) => t.reading);
+  const finish = {
+    id: q.id,
+    done: true,
+    ref: "1:1-7",
+    refs: ["1:1-7", "2:1-9"],
+    eighth_index: 1,
+  };
+  await local({ id: q.id, done: false }, "check");
+  const result = await local(finish, "check");
+  assert.equal(result.eighth_index, 2);
+  assert.equal(result.readings[q.id].refs.length, 2);
+  await assert.rejects(local(finish, "check"), /already_read/);
+  assert.equal((await local()).eighth_index, 2);
+  await as(4);
+  assert.equal((await local()).eighth_index, 1);
+  await assert.rejects(db.query("select * from orema_private.readings"));
+  await db.exec("reset role");
+  await db.query(
+    "insert into orema_private.readings select $1,(now() at time zone 'UTC')::date-i,$2,true,null,i from generate_series(1,479)i",
+    [id(4), q.id],
+  );
+  await as(4);
+  assert.equal((await local()).eighth_index, 480);
+  await local({ id: q.id, done: false }, "check");
+  assert.equal(
+    (await local({ ...finish, eighth_index: 480 }, "check")).eighth_index,
+    1,
+  );
   console.log("Daily permissions, privacy, scoring and admin tests OK");
 } finally {
   await db.close();

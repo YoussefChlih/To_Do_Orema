@@ -154,7 +154,9 @@ try {
             ],
       });
     }
-    const { op, args } = r.request().postDataJSON();
+    const { op, args, local_day } = r.request().postDataJSON();
+    state.localDay = local_day;
+    state.eighth_index = 1;
     if (op === "check") Object.assign(state.tasks[args.id - 1], args);
     r.fulfill({ json: state });
   });
@@ -356,6 +358,45 @@ try {
   await p.click(".jumpRoom");
   if (process.env.VISUAL)
     await p.locator("#classroom").screenshot({ path: "../roomGreen.png" });
+  await click("tasks");
+  await p.waitForSelector("main:not([aria-busy])");
+  const at = async (h) => {
+    const date = new Date();
+    date.setHours(h, 15, 0, 0);
+    await p.clock.setFixedTime(date);
+  };
+  await at(7);
+  const morning = p.locator("[data-reminder=morning]");
+  await morning.getByText("لا", { exact: true }).click();
+  await p.waitForSelector(".reader article");
+  assert.equal(await p.locator(".reader article").count(), 23);
+  await p.locator("[data-count]").first().click();
+  assert(await p.locator(".reader input").first().isChecked());
+  await shot("morningReader");
+  await p.click("[data-finish]");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  assert(state.tasks[2].done);
+  await p.reload();
+  await p.waitForSelector(".task");
+  assert.equal(await morning.count(), 0);
+  await click("task-2");
+  await p.waitForSelector("[data-act=task-2][aria-checked=false]");
+  await at(23);
+  await p.waitForSelector("[data-reminder=quran]");
+  assert.equal(await p.locator("[data-reminder]").count(), 2);
+  await shot("nightCards");
+  await p.getByText("نعم", { exact: true }).click();
+  await p.waitForSelector("[data-reminder=evening]", { state: "detached" });
+  await p.route("**/api/daily?quarter=1", (r) =>
+    r.fulfill({ json: [1, 2, 3, 4].map((a) => ({ s: 1, a, text: "اختبار" })) }),
+  );
+  await p.click("[data-reminder=quran] button");
+  await p.waitForSelector("[data-finish]");
+  assert.equal(await p.locator(".reader bdi").count(), 2);
+  await p.click("[data-finish]");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  assert.equal(state.tasks[1].ref, "1:1-2");
+  assert.equal(await p.locator("[data-reminder]").count(), 0);
   assert.deepEqual(errors, []);
   console.log("Mobile and desktop smoke passed");
 } finally {
