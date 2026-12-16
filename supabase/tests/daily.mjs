@@ -47,6 +47,15 @@ try {
   );
   await db.exec(readFileSync("supabase/migrations/004_history.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/005_feedback.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/006_replies.sql", "utf8"));
+  const thread = async (mine, target = null, reply = null) =>
+    (
+      await db.query("select public.feedback_thread($1,null,$2,$3)", [
+        mine,
+        target,
+        reply,
+      ])
+    ).rows[0].feedback_thread;
   const box = async (message = null, id = null) =>
     (await db.query("select public.feedback_box($1,$2)", [message, id])).rows[0]
       .feedback_box;
@@ -69,6 +78,9 @@ try {
   await assert.rejects(box("   "));
   assert.equal(await box("test"), true);
   await assert.rejects(box(null, 1));
+  await assert.rejects(thread(false));
+  await assert.rejects(thread(true, 1, "x"));
+  assert.equal((await thread(true))[0].body, "test");
 
   await assert.rejects(history());
   await assert.rejects(db.exec("select * from orema_private.daily_scores"));
@@ -92,6 +104,7 @@ try {
       10,
     );
   await as(4);
+  assert.deepEqual(await thread(true), []);
   const another = await rpc();
   assert.equal(another.people, null);
   assert.ok(another.board[0].name);
@@ -104,6 +117,14 @@ try {
   assert.equal((await history()).length, 3);
   assert.equal((await rpc()).board.length, 2);
   assert.equal((await box())[0].body, "test");
+  await assert.rejects(thread(false, 1, "  "));
+  await thread(false, 1, "reply");
+  await as(3);
+  assert.equal((await thread(true))[0].answer, "reply");
+  await as(4);
+  assert.deepEqual(await thread(true), []);
+  await box("other");
+  await as(2);
   await box(null, 1);
   assert.deepEqual(await history(2), []);
   await assert.rejects(history(0));
@@ -124,7 +145,14 @@ try {
   await rpc("edit", { id: task.id, title: "نشاط" });
   assert.equal((await rpc("remove", { id: task.id })).tasks.length, 9);
   await as(1);
+  await assert.rejects(thread(false, 1, "other"));
+  await thread(false, 2, "reply2");
   assert.equal((await box())[0].done, true);
+  await as(4);
+  const mine = await thread(true);
+  assert.equal(mine[0].answer, "reply2");
+  assert(!JSON.stringify(mine).includes(ownerEmail));
+  await as(1);
   await rpc("check", { id: 1, done: false });
   await rpc("check", { id: 3, done: false });
   assert.equal((await rpc()).people.length, 3);

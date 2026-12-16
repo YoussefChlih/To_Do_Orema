@@ -198,7 +198,8 @@ function profile() {
           "</b></div></div>"
         : "") +
       (data && !owner()
-        ? btn("feedback", "إرسال ملاحظة", "message-square", "wide")
+        ? btn("feedback", "إرسال ملاحظة", "message-square", "wide") +
+          btn("mine", "ملاحظاتي والردود", "book-open", "wide")
         : "") +
       btn("out", "تسجيل الخروج", "log-out", "wide"),
   );
@@ -438,49 +439,50 @@ function sendFeedback() {
   $("#feedback textarea").focus();
 }
 let cursor = null,
+  personal = false,
   inboxVersion = 0;
-async function inbox(before = null, resolve = null) {
-  if (!staff()) return;
+function stamp(date) {
+  return new Date(date).toLocaleString("ar-MA-u-nu-latn", {
+    timeZone: "Africa/Casablanca",
+  });
+}
+function feedbackCard(m) {
+  const answer = m.answer
+    ? `<div class="answer"><strong>ردّ الإدارة</strong><small>${stamp(m.answered_at)}</small><p>${esc(m.answer)}</p></div>`
+    : "";
+  const form =
+    !personal && !m.own && !m.answer
+      ? `<details><summary>الرد على الملاحظة</summary><form class="reply" data-id="${m.id}"><label>ردّ الإدارة<textarea rows="3" name="reply" maxlength="1500" required></textarea></label><small>يظهر الرد لصاحب الملاحظة باسم الإدارة، ولا يمكن تعديله بعد الإرسال.</small><button class="primary wide">إرسال الرد</button><div role="alert" class="error"></div></form></details>`
+      : "";
+  return `<article><strong>${personal ? "ملاحظتي" : esc(m.name)}</strong><small>${stamp(m.sent)}</small><p>${esc(m.body)}</p>${answer}${form}${m.done ? "<small>تمت المعالجة</small>" : personal ? "<small>قيد المراجعة</small>" : btn("resolve-" + m.id, "تحديد كمعالَجة", "check", "link")}</article>`;
+}
+async function inbox(before = null, mine = false, resolve = null) {
+  if (!mine && !staff()) return;
   const version = ++inboxVersion;
   cursor = before;
+  personal = mine;
   open(
-    "صندوق الملاحظات",
+    mine ? "ملاحظاتي والردود" : "صندوق الملاحظات",
     '<div id="box" aria-live="polite">جارٍ التحميل…</div>',
   );
   const el = $("#box");
+  const first = mine ? "mine" : "inbox";
   try {
+    if (resolve) await unwrap(db.rpc("feedback_box", { resolve_id: resolve }));
     const items = await unwrap(
-      db.rpc("feedback_box", { before_id: before, resolve_id: resolve }),
+      db.rpc("feedback_thread", { mine, before_id: before }),
     );
     if (!el.isConnected || !modal.open || version !== inboxVersion) return;
     el.innerHTML =
-      (items
-        .map(
-          (m) =>
-            "<article><strong>" +
-            esc(m.name) +
-            "</strong><small>" +
-            new Date(m.sent).toLocaleString("ar-MA-u-nu-latn", {
-              timeZone: "Africa/Casablanca",
-            }) +
-            "</small><p>" +
-            esc(m.body) +
-            "</p>" +
-            (m.done
-              ? "<small>تمت المعالجة</small>"
-              : btn("resolve-" + m.id, "تحديد كمعالَجة", "check", "link")) +
-            "</article>",
-        )
-        .join("") || "<p>لا توجد ملاحظات هنا.</p>") +
+      (items.map(feedbackCard).join("") || "<p>لا توجد ملاحظات هنا.</p>") +
       (items.length === 20
         ? btn("older-" + items.at(-1).id, "الأقدم", "", "wide")
         : "") +
-      (before ? btn("inbox", "العودة إلى الأحدث", "", "wide") : "");
+      (before ? btn(first, "العودة إلى الأحدث", "", "wide") : "");
     paint();
   } catch {
     el.innerHTML =
-      "<p>تعذّر تحميل الملاحظات.</p>" +
-      btn("inbox", "إعادة المحاولة", "", "wide");
+      "<p>تعذّر تحميل الملاحظات.</p>" + btn(first, "إعادة المحاولة", "", "wide");
   }
 }
 function admin() {
@@ -590,9 +592,10 @@ document.addEventListener("click", async (e) => {
     return tools();
   }
   if (a === "feedback" && !owner()) return sendFeedback();
+  if (a === "mine") return inbox(null, true);
   if (a === "inbox") return inbox();
-  if (a === "older") return inbox(+id);
-  if (a === "resolve") return inbox(cursor, +id);
+  if (a === "older") return inbox(+id, personal);
+  if (a === "resolve") return inbox(cursor, false, +id);
   if (a === "profile") return profile();
   if (a === "out") {
     modal.close();
@@ -700,6 +703,30 @@ document.addEventListener("submit", async (e) => {
   if (submit.disabled) return;
   submit.disabled = true;
   try {
+    if (f.classList.contains("reply")) {
+      const err = f.querySelector(".error");
+      if (!values.reply.trim()) return (err.textContent = "اكتب الرد أولًا");
+      try {
+        await unwrap(
+          db.rpc("feedback_thread", {
+            mine: false,
+            before_id: cursor,
+            target: id,
+            reply: values.reply.trim(),
+          }),
+        );
+        if (f.isConnected && modal.open) {
+          await inbox(cursor);
+          toast("تم إرسال الرد");
+        }
+      } catch (e) {
+        err.textContent =
+          e.message === "reply_unavailable"
+            ? "سبق الرد أو تعذّر إرسال الرد. حدّث الصندوق."
+            : "تعذّر الإرسال. أعد المحاولة.";
+      }
+      return;
+    }
     if (f.id === "feedback") {
       const error = modal.querySelector(".error");
       if (!values.body.trim()) return (error.textContent = "اكتب ملاحظتك أولًا");

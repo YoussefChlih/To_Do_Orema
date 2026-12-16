@@ -13,6 +13,7 @@ function save() {
   if (key) localStorage.setItem(key, JSON.stringify(state));
 }
 export function bindTimer(id) {
+  cancelChime();
   key = id ? "orema-focus-" + id : "";
   state = defaults();
   if (key)
@@ -28,22 +29,52 @@ export function bindTimer(id) {
         state = old;
     } catch {}
   tick();
+  if (state.end) arm();
 }
-function chime() {
-  if (!sound) return;
-  for (const [i, f] of [523, 659, 784].entries()) {
-    const osc = sound.createOscillator(),
-      volume = sound.createGain(),
-      at = sound.currentTime + i * 0.14;
-    osc.frequency.value = f;
-    volume.gain.setValueAtTime(0.08, at);
-    volume.gain.exponentialRampToValueAtTime(0.001, at + 0.55);
-    osc.connect(volume).connect(sound.destination);
-    osc.start(at);
-    osc.stop(at + 0.56);
-  }
+let notes = [],
+  scheduledFor = 0;
+function cancelChime() {
+  for (const note of notes)
+    try {
+      note.stop();
+    } catch {}
+  notes = [];
+  scheduledFor = 0;
 }
+function chime(delay = 0) {
+  if (!sound || sound.state !== "running") return;
+  const start = sound.currentTime + delay;
+  notes = [659, 784, 988, 1319, 659, 784, 988, 1319].map((frequency, i) => {
+    const tone = sound.createOscillator(),
+      level = sound.createGain(),
+      at = start + i * 0.24 + (i >= 4 ? 0.45 : 0);
+    tone.frequency.value = frequency;
+    level.gain.setValueAtTime(0.0001, at);
+    level.gain.exponentialRampToValueAtTime(0.22, at + 0.015);
+    level.gain.exponentialRampToValueAtTime(0.0001, at + 0.95);
+    tone.connect(level).connect(sound.destination);
+    tone.start(at);
+    tone.stop(at + 1);
+    return tone;
+  });
+  scheduledFor = state.end;
+}
+async function arm() {
+  if (!key || !state.end) return;
+  try {
+    sound ??= new AudioContext();
+    if (sound.state !== "running") await sound.resume();
+    if (state.end && scheduledFor !== state.end) {
+      cancelChime();
+      chime(Math.max(0, (state.end - Date.now()) / 1000));
+    }
+  } catch {}
+}
+document.addEventListener("pointerdown", () => {
+  if (state.end && sound?.state !== "running") arm();
+});
 function setMode(index) {
+  if (state.end > Date.now()) cancelChime();
   state.phase = index;
   state.end = 0;
   state.left = state.minutes[index] * 60;
@@ -53,6 +84,7 @@ function setMode(index) {
 function draw() {
   const root = document.querySelector("#timer");
   if (!root) return;
+  root.classList.toggle("running", !!state.end);
   const time = [Math.floor(state.left / 60), state.left % 60]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
@@ -84,10 +116,11 @@ function tick() {
   if (state.end) {
     state.left = Math.max(0, Math.ceil((state.end - Date.now()) / 1000));
     if (!state.left) {
+      if (scheduledFor !== state.end) chime();
       const focus = state.phase === 0;
       if (focus) state.round++;
       setMode(focus ? (state.round % 4 === 0 ? 2 : 1) : 0);
-      chime();
+
       const text = focus
         ? "أحسنت! حان وقت الاستراحة"
         : "انتهت الاستراحة، هل نبدأ جلسة جديدة؟";
@@ -118,10 +151,23 @@ const illustration = `<svg class="mascot" aria-hidden="true" viewBox="0 0 200 92
 <g fill="#fff6eb"><ellipse cx="67" cy="79" rx="14" ry="9"/><ellipse cx="132" cy="79" rx="14" ry="9"/></g>
 <path d="M24 54Q1 35 23 40Q39 27 24 54M172 38Q155 21 172 25Q188 13 172 38" fill="#fc9cb3" stroke="none"/></g>
 <g class="summit"><circle cx="103" cy="45" r="37" fill="#ffbd50"/><path d="M4 81L53 28 84 56 131 13 196 81Z" fill="#408671"/><path d="M53 28L31 52 54 44 66 54 71 44M131 13L93 48 125 38 137 46 148 31" fill="#f6fffe"/><path d="M10 82L76 47 125 72 165 45 197 82Z" fill="#124c41"/><path d="M11 82H195" stroke="#edac37" stroke-width="3"/></g></svg>`;
+const landscape = `<svg aria-hidden="true" class="range" viewBox="0 0 540 285" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="horizon" x2="0" y2="1"><stop stop-color="#123e40"/><stop offset=".54" stop-color="#467c71"/><stop offset=".83" stop-color="#efbc76"/></linearGradient>
+<path id="pine" d="M0 0l-6 16h3l-6 12h5l-8 14H12l-8-14h5L3 16h3Z"/></defs>
+<path fill="url(#horizon)" d="M0 0H540V285H0Z"/>
+<g fill="#ffce71"><circle cx="409" cy="134" r="46" opacity=".1"/><circle cx="409" cy="134" r="34" opacity=".2"/><circle cx="409" cy="134" r="24"/></g>
+<path d="M0 159L78 114 168 172 239 120 355 158 485 109 540 152V285H0" fill="#86a28a"/>
+<path d="M0 126L106 71 147 126 176 107 287 205 348 158 379 186 468 100 540 146V285H0" fill="#2a6261"/>
+<path d="M0 126L106 71 66 128 58 115 19 143M468 100L437 171 424 151 379 186" fill="#549084"/>
+<path d="M106 71L60 95 81 92 72 110 102 87 125 109 122 94M468 100L438 129 462 118 459 131 474 115 508 126" fill="#ffebbe"/>
+<path fill="#1a4b48" d="M0 129L97 166 181 144 321 226 477 152 540 166V285H0"/>
+<path fill="#0c3435" d="M0 159Q234 253 330 222T540 160V285H0"/>
+<g fill="#0c3435">${Array.from({ length: 53 }, (_, i) => '<use href="#pine" transform="translate(' + (i * 10 + 5) + " " + (157 + 59 * Math.sin((i / 52) * Math.PI) - ((i * 7) % 29)) + ") scale(" + (0.62 + ((i * 11) % 17) / 20) + ')"/>').join("")}</g>
+<g fill="#fff1bc">${Array.from({ length: 25 }, (_, i) => '<circle cx="' + ((i * 143) % 538) + '" cy="' + ((i * 37) % 94) + '" r="' + (0.6 + (i % 3) * 0.28) + '"/>').join("")}</g></svg>`;
 export function timerView() {
   return `<section id="timer" class="card panel"><h1>مؤقت التركيز</h1>
  <div class="choices">${modes.map((m, i) => '<button data-mode="' + i + '">' + m + "</button>").join("")}</div>
- <div class="clockArt">${illustration}<div class="dial"><time dir="ltr" role="timer"></time></div></div>
+ <div class="clockArt">${landscape}${illustration}<div class="dial"><time dir="ltr" role="timer"></time></div></div>
  <p class="laps"></p><div id="clockNote" role="status"></div>
  <div class="clockActions"><button class="primary" data-clock="play"></button><button data-clock="reset">إعادة الضبط</button></div>
  <details><summary>تخصيص المدة بالدقائق</summary><div class="choices">${modes.map((m, i) => "<label>" + m + '<input type="number" required min="1" max="120" value="' + state.minutes[i] + '"></label>').join("")}</div><button class="wide" data-clock="apply">حفظ وإعادة ضبط المؤقت</button></details>
@@ -148,13 +194,11 @@ export function mountTimer() {
     if (clock === "play") {
       if (state.end) {
         tick();
+        if (state.end) cancelChime();
         state.end = 0;
       } else {
-        try {
-          sound ??= new AudioContext();
-          sound.resume();
-        } catch {}
         state.end = Date.now() + state.left * 1000;
+        arm();
       }
       save();
       draw();

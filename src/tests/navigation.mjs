@@ -57,6 +57,7 @@ try {
           },
     }),
   );
+  let responded = false;
   await p.route("**/rest/v1/**", (r) => {
     if (r.request().url().endsWith("/ranking_history"))
       return r.fulfill({
@@ -64,6 +65,23 @@ try {
           { name: "سلمى", place: 1, points: 40, email: "history@test.invalid" },
         ],
       });
+    if (r.request().url().endsWith("/feedback_thread")) {
+      const args = r.request().postDataJSON();
+      if (args.reply) responded = true;
+      return r.fulfill({
+        json: [
+          {
+            id: 1,
+            name: "سلمى",
+            sent: new Date().toISOString(),
+            body: "اقتراح",
+            answer: args.mine || responded ? "شكرا لك" : null,
+            answered_at: new Date().toISOString(),
+            done: responded,
+          },
+        ],
+      });
+    }
     if (r.request().url().endsWith("/feedback_box")) {
       const body = r.request().postDataJSON();
       return r.fulfill({
@@ -135,6 +153,11 @@ try {
   await click("profile");
   assert((await p.locator("dialog").innerText()).includes(profile.email));
   assert.equal(await p.locator("[name=gender]").count(), 0);
+  await click("mine");
+  await p.waitForSelector('.answer:has-text("شكرا لك")');
+  assert.equal(await p.locator(".reply").count(), 0);
+  await click("close");
+  await click("profile");
   await click("feedback");
   await p.fill("textarea", "اقتراح");
   await p.click("#feedback .primary");
@@ -199,7 +222,10 @@ try {
   await p.waitForSelector(".rank:has-text('history@test.invalid')");
   await click("admin");
   await click("inbox");
-  await click("resolve-1");
+  await p.click("#box summary");
+  await p.fill(".reply textarea", "شكرا لك");
+  await p.click(".reply .primary");
+  await p.waitForSelector('.answer:has-text("شكرا لك")');
   await p.waitForSelector('#box:has-text("تمت المعالجة")');
   await click("close");
   await click("add");

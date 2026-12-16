@@ -948,3 +948,152 @@ body:has(dialog[open]) {
     padding-inline: 6px;
   }
 }
+
+#box details {
+  padding: 10px 0;
+}
+#box summary {
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 700;
+}
+#box .reply textarea {
+  display: block;
+  width: 100%;
+  background: var(--background);
+  color: inherit;
+  font: inherit;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  resize: vertical;
+}
+.answer {
+  background: var(--tint);
+  border-radius: 14px;
+  padding: 12px;
+  margin-block: 10px;
+}
+.range {
+  display: none;
+}
+[data-style="classic"] #timer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  --night: #0c3435;
+  background: linear-gradient(var(--night) 0 310px, var(--surface) 310px);
+  border: 0;
+  padding: 22px 18px 18px;
+  box-shadow: 0 18px 45px #0b38331c;
+}
+[data-style="classic"] #timer h1 {
+  color: white;
+  font-size: 1.32rem;
+}
+[data-style="classic"] #timer > .choices {
+  background: #07292ec7;
+  border: 1px solid #ffffff30;
+  border-radius: 16px;
+  padding: 4px;
+  gap: 2px;
+  margin: 13px auto 24px;
+  max-width: 395px;
+}
+[data-style="classic"] #timer > .choices button {
+  background: transparent;
+  color: #deebe8;
+  padding: 4px;
+  min-height: 39px;
+  font-size: clamp(0.74rem, 3.55vw, 0.92rem);
+}
+[data-style="classic"] #timer > .choices button[aria-pressed="true"] {
+  background: #ffbf56;
+  color: #152f2d;
+  outline: none;
+  border-radius: 12px;
+}
+[data-style="classic"] #timer .mascot {
+  display: none;
+}
+[data-style="classic"] #timer .clockArt {
+  position: static;
+  padding: 0;
+  width: min(225px, 74%);
+}
+[data-style="classic"] #timer .range {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 296px;
+  z-index: -1;
+  mask-image: linear-gradient(#000 84%, transparent);
+}
+[data-style="classic"] #timer .dial {
+  background: conic-gradient(#ffc467 var(--progress), #436765 0);
+  position: relative;
+  outline: 1px solid #ffffff7a;
+  outline-offset: 6px;
+  box-shadow: 0 11px 30px #06252957;
+}
+[data-style="classic"] #timer .dial:after {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  border-radius: 100%;
+  background: repeating-conic-gradient(#94c4b7aa 0 1deg, transparent 1deg 6deg);
+  mask-image: radial-gradient(closest-side, transparent 93%, black 94%);
+}
+[data-style="classic"] #timer time {
+  width: 96%;
+  background: radial-gradient(circle at top, #245755, #0b3034);
+  color: #fff9e9;
+  box-shadow: none;
+  font-size: clamp(2.4rem, 12.5vw, 3.8rem);
+}
+[data-style="classic"] #timer .laps {
+  margin: 23px auto 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+[data-style="classic"] .clockActions {
+  gap: 12px;
+}
+[data-style="classic"] .clockActions button {
+  background: var(--surface-secondary);
+  min-height: 50px;
+}
+[data-style="classic"] .clockActions .primary {
+  background: #ffb640;
+  color: #132d29;
+  flex: 1.4;
+}
+[data-style="classic"] .clockActions .primary:before {
+  content: "";
+  width: 11px;
+  height: 13px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+[data-style="classic"] #timer.running .primary:before {
+  clip-path: polygon(
+    0 0,
+    36% 0,
+    36% 100%,
+    64% 100%,
+    64% 0,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+}
+@media (max-width: 420px) {
+  [data-style="classic"] #timer .range {
+    height: 240px;
+  }
+  [data-style="classic"] #timer {
+    padding-inline: 13px;
+    background: linear-gradient(var(--night) 0 262px, var(--surface) 262px);
+  }
+}
