@@ -289,9 +289,39 @@ try {
   await p.waitForSelector(".task");
   assert.equal(await p.locator("[name=gender]").count(), 0);
   await p.setViewportSize({ width: 375, height: 812 });
+  assert.equal(await p.locator(".task .petalIcon").count(), 9);
+  assert.equal(await p.locator("nav .petalIcon").count(), 3);
+  const untouched = await p.locator("[data-act=task-3]").elementHandle();
   await shot("girlsHome");
+  // Keep a background request pending while the user checks a task.
+  const started = Promise.withResolvers(),
+    release = Promise.withResolvers();
+  await p.route(
+    "**/rest/v1/rpc/daily_local",
+    async (r) => {
+      started.resolve();
+      await release.promise;
+      await r.abort();
+    },
+    { times: 1 },
+  );
+  const refreshStarted = p.waitForRequest((r) =>
+    r.url().endsWith("/daily_local"),
+  );
+  await click("tasks");
+  await refreshStarted;
+  await started.promise;
   await click("task-1");
   await p.waitForSelector(".done");
+  release.resolve();
+  assert(await untouched.evaluate((node) => node.isConnected));
+  assert.equal(
+    await p
+      .locator(".dashboard h1")
+      .innerText()
+      .then((s) => s.startsWith("10")),
+    true,
+  );
   assert.equal(await p.locator("[data-act=admin]").count(), 0);
   await shot("daily");
   await click("task-2");
@@ -427,6 +457,18 @@ try {
   await click("admin");
   await click("activity");
   await p.waitForSelector("#activityList:has-text('مريم')");
+  assert.equal(await p.locator(".engagement progress").count(), 3);
+  assert.equal(
+    await p.locator(".engagement progress").nth(0).getAttribute("value"),
+    "1",
+  );
+  await p.setViewportSize({ width: 320, height: 690 });
+  assert(
+    await p
+      .locator("dialog")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
+  await shot("activityOverview");
   await p.fill("#activity input", "unknown");
   await p.waitForSelector('#activityList:has-text("لا توجد نتائج")');
   await click("close");

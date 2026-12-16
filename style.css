@@ -86,11 +86,14 @@ button {
     background 0.18s,
     transform 0.12s;
 }
+nav button.active {
+  transition-property: transform;
+}
 button:active {
   transform: scale(0.98);
 }
 button:disabled,
-[aria-busy="true"] .task {
+.task[aria-busy="true"] {
   opacity: 0.7;
   cursor: progress;
 }
@@ -1210,14 +1213,43 @@ body:has(dialog[open]) {
   border-radius: 16px;
   position: relative;
 }
-[data-style="flower"] .task .tile:after {
-  content: "♥";
-  position: absolute;
-  left: -2px;
-  top: -5px;
-  font-size: 13px;
-  color: #ed7ca4;
-  text-shadow: 1px 1px white;
+[data-style="flower"] .tile .petalIcon {
+  width: 32px;
+  height: 32px;
+  stroke-width: 1.55;
+}
+[data-style="flower"] :is(nav, #tools) .petalIcon {
+  width: 26px;
+  height: 26px;
+}
+[data-style="flower"] nav .active .petalIcon {
+  transform: rotate(-6deg);
+}
+.task[aria-busy="true"] .circle {
+  border: 3px dotted var(--primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .task[aria-busy="true"] .circle {
+    animation: savingTask 1s linear infinite;
+  }
+  @keyframes savingTask {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+@media (max-width: 700px) {
+  dialog::backdrop {
+    backdrop-filter: none;
+  }
+}
+#activityList article,
+.manage {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 75px;
+}
+#activityList article {
+  contain-intrinsic-size: auto 158px;
 }
 [data-style="flower"] .row:nth-child(3n) .tile {
   background: #ffedd8;
@@ -1363,4 +1395,30 @@ body:has(dialog[open]) {
   background: var(--surface);
   border: 1px solid var(--border);
   padding: 10px;
+}
+
+#activity .metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 105px), 1fr));
+}
+#activity .metrics b {
+  font-size: 1.12rem;
+  font-variant-numeric: tabular-nums;
+}
+.engagement {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.engagement label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.engagement progress {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--secondary);
+}
+.engagement label:last-child progress {
+  accent-color: var(--primary);
 }
