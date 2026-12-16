@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const b = await chromium.launch({ channel: "chrome" });
@@ -9,6 +9,17 @@ try {
   });
   p.setDefaultTimeout(10000);
   if (process.env.TEST_DIST) {
+    const policy = JSON.parse(readFileSync("vercel.json", "utf8"))
+      .headers.find((rule) => rule.source === "/(.*)")
+      .headers.find((h) => h.key === "Content-Security-Policy").value;
+    assert.match(policy, /form-action 'none'(?:;|$)/);
+    // The CI build uses a fictitious Supabase origin. All API calls are mocked.
+    const headers = {
+      "Content-Security-Policy": policy.replace(
+        /https:\/\/[a-z0-9]+\.supabase\.co/,
+        "$& https://orema.invalid",
+      ),
+    };
     const files = new Map(
       readdirSync("dist", { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile())
@@ -21,7 +32,7 @@ try {
       const u = new URL(r.request().url());
       const file = files.get(u.pathname === "/" ? "/index.html" : u.pathname);
       return u.origin === "http://127.0.0.1:4184" && file
-        ? r.fulfill({ path: file })
+        ? r.fulfill({ path: file, ...(u.pathname === "/" ? { headers } : {}) })
         : r.abort();
     });
   }
