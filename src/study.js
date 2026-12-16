@@ -1,4 +1,3 @@
-import { scene, capacity } from "./classroom.js";
 import { db } from "./services/supabase/client.js";
 import "./study.css";
 let account = "",
@@ -72,11 +71,13 @@ export async function refresh() {
   const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
   if (document.hidden && !remaining && !el) return;
   try {
-    const people = await call(el && !document.hidden ? "room" : "ping", {
-      remaining,
-    });
-    if (el && el === $("classroom") && v === version && Array.isArray(people))
-      draw(el, people);
+    const room = el && !document.hidden;
+    const [people, art] = await Promise.all([
+      call(room ? "room" : "ping", { remaining }),
+      room ? import("./classroom.js") : null,
+    ]);
+    if (art && el === $("classroom") && v === version && Array.isArray(people))
+      draw(el, people, art);
   } catch {
     if (el && v === version) {
       delete el.dataset.view;
@@ -92,7 +93,8 @@ window.addEventListener("online", refresh);
 export function roomView() {
   return '<section id="classroom" class="card panel">جارٍ تحميل القاعة…</section>';
 }
-function draw(el, people) {
+function draw(el, people, art) {
+  const { scene, capacity } = art;
   const pink = document.documentElement.dataset.style === "flower";
   if (offset >= people.length) offset = 0;
   const rows = people.slice(offset, offset + capacity);
@@ -112,7 +114,7 @@ ${people.length > capacity ? `<div class="roomHead"><button data-step="-${capaci
     if (!b) return;
     if (b.dataset.step) {
       offset += Number(b.dataset.step);
-      draw(el, people);
+      draw(el, people, art);
     } else
       b.setAttribute("aria-pressed", String(el.classList.toggle("zoomed")));
   };

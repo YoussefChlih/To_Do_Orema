@@ -9,6 +9,19 @@ export default defineConfig(({ mode }) => {
     plugins: [
       {
         name: "orema-local",
+        transformIndexHtml() {
+          return [
+            {
+              tag: "link",
+              attrs: {
+                rel: "preconnect",
+                href: new URL(url).origin,
+                crossorigin: "anonymous",
+              },
+              injectTo: "head-prepend",
+            },
+          ];
+        },
         configureServer(server) {
           Object.assign(process.env, env);
           server.middlewares.use(async (req, res, next) => {

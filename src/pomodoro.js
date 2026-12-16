@@ -144,7 +144,13 @@ function tick() {
   draw();
 }
 setInterval(() => {
-  if (state.end) tick();
+  if (
+    state.end &&
+    (state.end <= Date.now() ||
+      (!document.hidden &&
+        Math.ceil((state.end - Date.now()) / 1000) !== state.left))
+  )
+    tick();
 }, 500);
 document.addEventListener("visibilitychange", tick);
 const illustration = `<svg class="mascot" aria-hidden="true" viewBox="0 0 200 92">

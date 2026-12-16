@@ -1,12 +1,14 @@
+import { participation } from "./src/participation.js";
 import { localDay, windows, reminders, reconcile } from "./src/reminders.js";
 import { roomView, profileStats, refresh, studyUser } from "./src/study.js";
+import { flowerIcons } from "./src/flower-icons.js";
 import { classicIcon } from "./src/classic-icons.js";
 import { observeActivity, duration } from "./src/activity.js";
 import { timerView, mountTimer, bindTimer } from "./src/pomodoro.js";
 import "@fontsource-variable/vazirmatn";
 import "./style.css";
 import {
-  createIcons,
+  createElement,
   Sunrise,
   Sun,
   Moon,
@@ -60,44 +62,55 @@ const esc = (x) =>
     .replaceAll("<", "&lt;")
     .replaceAll('"', "&quot;")
     .replaceAll(">", "&gt;");
-const icon = (name) =>
-  ' <i data-lucide="' + name + '" aria-hidden="true"></i> ';
-const paint = () =>
-  createIcons({
-    icons: {
-      Sunrise,
-      Sun,
-      Moon,
-      BookOpen,
-      BookOpenText,
-      GraduationCap,
-      Sunset,
-      Stars,
-      MoonStar,
-      ListChecks,
-      CircleUserRound,
-      Timer,
-      MessageSquare,
-      Trophy,
-      ShieldCheck,
-      Check,
-      Plus,
-      Pencil,
-      Trash2,
-      LogOut,
-      Flower2,
-      Mountain,
-      Medal,
-      X,
-      Sparkles,
-      CalendarDays,
-      Quote,
-      Star,
-      LockKeyhole,
-      RefreshCw,
-    },
-  });
-const num = (n) => Number(n).toLocaleString("ar-EG-u-nu-latn");
+const symbols = {
+  Sunrise,
+  Sun,
+  Moon,
+  BookOpen,
+  BookOpenText,
+  GraduationCap,
+  Sunset,
+  Stars,
+  MoonStar,
+  ListChecks,
+  CircleUserRound,
+  Timer,
+  MessageSquare,
+  Trophy,
+  ShieldCheck,
+  Check,
+  Plus,
+  Pencil,
+  Trash2,
+  LogOut,
+  Flower2,
+  Mountain,
+  Medal,
+  X,
+  Sparkles,
+  CalendarDays,
+  Quote,
+  Star,
+  LockKeyhole,
+  RefreshCw,
+};
+const rendered = new Map();
+function icon(name) {
+  if (root.dataset.style === "flower" && flowerIcons[name])
+    return flowerIcons[name];
+  if (!rendered.has(name)) {
+    const key = name.replace(/(^|-)([a-z0-9])/g, (_, prefix, c) =>
+      c.toUpperCase(),
+    );
+    rendered.set(
+      name,
+      createElement(symbols[key], { "aria-hidden": "true" }).outerHTML,
+    );
+  }
+  return rendered.get(name);
+}
+const numberFormat = new Intl.NumberFormat("ar-EG-u-nu-latn");
+const num = (n) => numberFormat.format(n);
 const btn = (act, text, ico = "", cl = "") =>
   `<button type="button" class="${cl}" data-act="${act}" aria-label="${text}">${ico ? (root.dataset.style === "classic" && ["tasks", "focus", "board", "admin"].includes(act) ? classicIcon(act) : icon(ico)) : ""}${cl.includes("round") ? "" : text}</button>`;
 let data,
@@ -135,11 +148,9 @@ function tools() {
     (account
       ? btn("profile", "ملفي الشخصي", "circle-user-round", "round")
       : "");
-  paint();
 }
 function open(title, content) {
   modal.innerHTML = `<div class="line"><h2 id="modalTitle">${title}</h2>${btn("close", "إغلاق", "x", "round")}</div>${content}<p class="error" role="alert"></p>`;
-  paint();
   if (!modal.open) modal.showModal();
   modal.querySelector("input")?.focus();
 }
@@ -241,7 +252,6 @@ function completeProfile() {
     '<form method="post" action="/" id="complete" class="card panel"><h2>إكمال الملف الشخصي</h2><p>اختر مرة واحدة لتخصيص مظهر حسابك.</p>' +
     stylePicker() +
     '<button class="wide primary">متابعة إلى مهامي</button><div role="alert" class="error"></div></form>';
-  paint();
 }
 function auth(next = "login") {
   mode = next;
@@ -264,7 +274,6 @@ function auth(next = "login") {
  ${!reset && !change ? btn("google", "المتابعة عبر جوجل", "", "wide google" + (google ? "" : " hidden")) : ""}
  <div role="alert" class="error"></div>
  </form></section>`;
-  paint();
 }
 async function api(passage, quarter) {
   const session = (await db.auth.getSession()).data.session;
@@ -293,7 +302,6 @@ function quote() {
       : hadith
         ? `<p>${esc(digits(hadith.text))}</p><small>الأربعون النووية · الحديث ${num(hadith.number)}</small>`
         : "<p>جارٍ التحميل…</p>");
-  paint();
 }
 async function fetchQuote() {
   const day = data.day,
@@ -308,22 +316,41 @@ async function fetchQuote() {
   }
   if (data?.day === day) quote();
 }
+// Cancel stale reads before writes so taps do not wait for a refresh.
+let backgroundRead;
+function cancelRead() {
+  if (!backgroundRead) return;
+  backgroundRead.abort();
+  backgroundRead = null;
+  main.removeAttribute("aria-busy");
+}
 async function sync(op = "state", args = {}) {
   if (busy) return false;
-  busy = true;
+  const reading =
+    op === "state" &&
+    data &&
+    data.day === rankingClock.format(new Date()) &&
+    data.localDay === localDay();
+  if (reading && backgroundRead) return false;
+  cancelRead();
+  const controller = reading ? new AbortController() : null;
+  backgroundRead = controller;
+  busy = !reading;
   const ver = epoch,
     old = data?.day;
   main.setAttribute("aria-busy", "true");
   try {
+    const request = db.rpc("daily_local", {
+      local_day: localDay(),
+      op,
+      args: { day: old, ...args },
+    });
     const next = await unwrap(
-      db.rpc("daily_local", {
-        local_day: localDay(),
-        op,
-        args: { day: old, ...args },
-      }),
+      controller ? request.abortSignal(controller.signal) : request,
     );
-    if (epoch !== ver) return false;
+    if (epoch !== ver || controller?.signal.aborted) return false;
     if (data?.localDay !== next.localDay) modal.close();
+    const previous = data;
     data = reconcile(next);
     if (old !== data.day) {
       hadith = null;
@@ -331,10 +358,48 @@ async function sync(op = "state", args = {}) {
       fetchQuote();
     }
     if (!staff() && page === "admin") page = "tasks";
-    render();
+    if (
+      page === "tasks" &&
+      previous?.day === data.day &&
+      previous.role === data.role &&
+      $(".dashboard") &&
+      previous.tasks.length === data.tasks.length &&
+      previous.tasks.every((t, i) => t.id === data.tasks[i].id)
+    ) {
+      let changed = false;
+      data.tasks.forEach((t, i) => {
+        if (JSON.stringify(t) === JSON.stringify(previous.tasks[i])) return;
+        changed = true;
+        const node = $('[data-act="task-' + t.id + '"]')?.closest(".row");
+        if (node) node.outerHTML = row(t);
+      });
+      if (changed) {
+        const count = data.tasks.filter((t) => t.done).length;
+        $(".scene h1").firstChild.nodeValue = num(count * 10) + " ";
+        $(".scene .track div").style.width =
+          (count / data.tasks.length) * 100 + "%";
+        $(".scene p").textContent = progressLabel(count, data.tasks.length);
+      }
+      mountReminders();
+      displayCheckIn();
+    } else if (
+      !controller ||
+      previous.role !== data.role ||
+      previous.day !== data.day ||
+      (page === "board" &&
+        (($("#rankDay")?.value !== undefined &&
+          $("#rankDay").value !== data.day) ||
+          JSON.stringify(previous.board) !== JSON.stringify(data.board) ||
+          !$("#ranks .rank"))) ||
+      (page === "admin" &&
+        (JSON.stringify(previous.people) !== JSON.stringify(data.people) ||
+          JSON.stringify(previous.tasks) !== JSON.stringify(data.tasks))) ||
+      page === "tasks"
+    )
+      render();
     return true;
   } catch (e) {
-    if (epoch !== ver) return false;
+    if (epoch !== ver || controller?.signal.aborted) return false;
     const msg =
       e.message === "already_read"
         ? "تم تسجيل الورد بالفعل"
@@ -359,25 +424,26 @@ async function sync(op = "state", args = {}) {
       setTimeout(() => sync(), 0);
     }
   } finally {
-    if (epoch === ver) {
+    if (epoch === ver && !controller?.signal.aborted) {
+      backgroundRead = null;
       busy = false;
       main.removeAttribute("aria-busy");
     }
   }
 }
-const icons = [
-  "sunrise",
-  "book-open",
-  "sun",
-  "book-open-text",
-  "graduation-cap",
-  "stars",
-  "sunset",
-  "moon-star",
-  "moon",
-];
+const tasksByTitle = {
+  "صلاة الفجر جماعة": "sunrise",
+  "الورد اليومي": "book-open",
+  "أذكار الصباح": "sun",
+  المطالعة: "book-open-text",
+  "المراجعة الدراسية": "graduation-cap",
+  "الصلوات الخمس في وقتها": "stars",
+  "أذكار المساء": "sunset",
+  "الشفع والوتر": "moon-star",
+  "قيام الليل": "moon",
+};
 function row(t) {
-  const ico = t.reading ? "book-open" : icons[t.id - 1] || "star";
+  const ico = t.reading ? "book-open" : tasksByTitle[t.title.trim()] || "star";
   return `<div class="row ${t.done ? "done" : ""}">
  <button class="task" data-act="task-${t.id}" role="checkbox" aria-checked="${t.done}">
  <span class="tile hue${t.id % 5}">${root.dataset.style === "classic" ? classicIcon(t.reading ? "الورد اليومي" : t.title.trim()) : icon(ico)}</span>
@@ -385,6 +451,11 @@ function row(t) {
  ${t.reading && !t.done ? '<small class="tag">السورة والآيات</small>' : ""}
  <span class="circle">${t.done ? icon("check") : ""}</span></button>
  ${t.ref ? btn("read-" + t.id, "التفسير", "book-open", "link") : ""}</div>`;
+}
+function progressLabel(n, total) {
+  return n === total && n
+    ? "اكتملت مهام اليوم، أحسنت!"
+    : num(n) + " من " + num(total) + " مهام مكتملة";
 }
 function tasks() {
   const total = data.tasks.length,
@@ -401,7 +472,7 @@ function tasks() {
   return `<div class="dashboard">
  <section class="scene"><span>${icon("calendar-days")}${date}</span><h1>${num(n * 10)} <small>نقطة اليوم</small></h1>
  <div class="track"><div style="width:${total ? (n / total) * 100 : 0}%"></div></div>
- <p>${n === total && n ? "اكتملت مهام اليوم، أحسنت!" : `${num(n)} من ${num(total)} مهام مكتملة`}</p></section>
+ <p>${progressLabel(n, total)}</p></section>
  <section class="list"><div id="checkinSlot"></div><div id="reminders" dir="rtl"></div><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
  <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
  <aside id="quote" class="card"></aside></div>`;
@@ -456,19 +527,22 @@ async function loadDay(day) {
   const input = $("#rankDay"),
     target = $("#ranks");
   if (!staff() || !input) return;
+  cancelRead();
   const version = ++requestId;
   if (!day || day > data.day || day < "0001-01-01") day = data.day;
   input.value = day;
   $("#rankTitle").textContent =
     day === data.day ? "ترتيب اليوم" : "سجل الترتيب · " + day;
   $("button[data-act=next]").disabled = day === data.day;
-  if (day === data.day) return sync();
+  if (day === data.day) {
+    target.innerHTML = rankingRows(data.board);
+    return sync();
+  }
   target.innerHTML = "<p>جارٍ تحميل الترتيب…</p>";
   try {
     const rows = await unwrap(db.rpc("ranking_history", { requested: day }));
     if (version !== requestId || !target.isConnected) return;
     target.innerHTML = rankingRows(rows);
-    paint();
   } catch {
     if (version === requestId && target.isConnected)
       target.innerHTML =
@@ -544,7 +618,6 @@ async function inbox(before = null, mine = false, resolve = null) {
         ? btn("older-" + items.at(-1).id, "الأقدم", "", "wide")
         : "") +
       (before ? btn(first, "العودة إلى الأحدث", "", "wide") : "");
-    paint();
   } catch {
     el.innerHTML =
       "<p>تعذّر تحميل الملاحظات.</p>" + btn(first, "إعادة المحاولة", "", "wide");
@@ -566,20 +639,48 @@ async function activityReport() {
         : x.gender === "male"
           ? "رجل"
           : "غير محدد";
+    const stats = participation(rows, data.people, data.tasks.length);
     const metrics = [
       ["الحسابات", rows.length],
-      ["نشط اليوم", rows.filter((x) => x.today > 0).length],
+      ["نشط اليوم", stats.active],
       ["المشرفون", rows.filter((x) => x.role === "admin").length],
       ["النساء", rows.filter((x) => x.gender === "female").length],
       ["الرجال", rows.filter((x) => x.gender === "male").length],
       ["غير محدد", rows.filter((x) => !x.gender).length],
+      ["نسبة النشاط", stats.rate],
+      ["إجمالي وقت اليوم", duration(stats.today)],
+      ["متوسط وقت النشطين", duration(stats.mean)],
+      ["عائدون اليوم", stats.returning],
+      ["بدأوا المهام", stats.started],
+      ["أتموا كل المهام", stats.complete],
     ];
     target.innerHTML =
       '<div class="metrics">' +
       metrics
         .map(([label, n]) => "<div><b>" + n + "</b>" + label + "</div>")
         .join("") +
-      '</div><small>تشمل الحسابات المفعّلة للأعضاء والمشرفين. الوقت تقديري منذ بدء القياس ويتوقف بعد دقيقة من الخمول.</small><label>البحث بالاسم أو البريد<input type="search" autocomplete="off"></label><div id="activityList"></div>';
+      '</div><section class="engagement"><h3>المشاركة اليوم</h3>' +
+      stats.groups
+        .map(
+          (g) =>
+            "<label>" +
+            (g.role === "admin" ? "المشرفون النشطون" : "الأعضاء النشطون") +
+            " · " +
+            g.active +
+            " من " +
+            g.total +
+            '<progress max="' +
+            (g.total || 1) +
+            '" value="' +
+            g.active +
+            '"></progress></label>',
+        )
+        .join("") +
+      "<label>إنجاز المهام · " +
+      stats.completion +
+      '<progress max="100" value="' +
+      (parseInt(stats.completion) || 0) +
+      '"></progress></label></section><small>تشمل الحسابات المفعّلة للأعضاء والمشرفين. الوقت تقديري منذ بدء القياس ويتوقف بعد دقيقة من الخمول.</small><label>البحث بالاسم أو البريد<input type="search" autocomplete="off"></label><div id="activityList"></div>';
     const filter = () => {
       const query = target.querySelector("input").value.trim().toLowerCase();
       target.querySelector("#activityList").innerHTML =
@@ -591,7 +692,13 @@ async function activityReport() {
           )
           .join("") || "<p>لا توجد نتائج</p>";
     };
-    target.querySelector("input").oninput = filter;
+    let frame;
+    target.querySelector("input").oninput = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (target.isConnected) filter();
+      });
+    };
     filter();
   } catch {
     target.textContent = "تعذّر تحميل الإحصائيات.";
@@ -641,7 +748,6 @@ function render() {
   if (page === "focus") refresh();
   if ($("#rankDay")) $("button[data-act=next]").disabled = true;
   quote();
-  paint();
 }
 function reading(task) {
   open(
@@ -793,8 +899,11 @@ document.addEventListener("click", async (e) => {
   if (a === "refresh") return sync();
   if (a === "retry") return fetchQuote();
   if (["tasks", "board", "admin", "focus"].includes(a)) {
-    page = a;
-    render();
+    if (a === "focus") cancelRead();
+    if (page !== a) {
+      page = a;
+      render();
+    }
     window.scrollTo(0, 0);
     if (page === "focus") return;
     return sync();
@@ -802,8 +911,13 @@ document.addEventListener("click", async (e) => {
   if (a === "task" && rollover()) return sync();
   if (a === "task") {
     if (t.reading && !t.done) return reading(t);
-    if (await sync("check", { id: t.id, done: !t.done }))
-      $('button[data-act="' + action + '"]')?.focus({ preventScroll: true });
+    button.setAttribute("aria-busy", "true");
+    try {
+      if ((await sync("check", { id: t.id, done: !t.done })) && !modal.open)
+        $('button[data-act="' + action + '"]')?.focus({ preventScroll: true });
+    } finally {
+      button.removeAttribute("aria-busy");
+    }
     return;
   }
   if (a === "chapter") {
@@ -1021,10 +1135,13 @@ document.addEventListener("submit", async (e) => {
   }
 });
 tools();
-checkGoogleProvider().then((enabled) => {
-  google = enabled;
-  if (enabled) $(".google")?.classList.remove("hidden");
-});
+let googleCheck;
+function loadProviders() {
+  googleCheck ??= checkGoogleProvider().then((enabled) => {
+    google = enabled;
+    if (enabled) $(".google")?.classList.remove("hidden");
+  });
+}
 const track = observeActivity((seconds) => {
   if (data && !owner())
     db.rpc("active_time", { elapsed: seconds }).then(
@@ -1036,6 +1153,7 @@ db.auth.onAuthStateChange((evt, session) => {
   user = session?.user;
   choice = null;
   if (evt !== "PASSWORD_RECOVERY" && session?.user.id === account) return;
+  cancelRead();
   inboxVersion++;
   personal = false;
   cursor = null;
@@ -1054,7 +1172,10 @@ db.auth.onAuthStateChange((evt, session) => {
   modal.close();
   tools();
   if (evt === "PASSWORD_RECOVERY") return auth("change");
-  if (!account) return auth();
+  if (!account) {
+    loadProviders();
+    return auth();
+  }
   if (!["male", "female"].includes(user.user_metadata?.gender))
     return completeProfile();
   main.textContent = "جارٍ تحميل مهامك…";
