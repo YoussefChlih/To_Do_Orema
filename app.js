@@ -1,3 +1,4 @@
+import { observeActivity, duration } from "./src/activity.js";
 import { timerView, mountTimer, bindTimer } from "./src/pomodoro.js";
 import "@fontsource-variable/vazirmatn";
 import "./style.css";
@@ -199,7 +200,8 @@ function profile() {
         : "") +
       (data && !owner()
         ? btn("feedback", "إرسال ملاحظة", "message-square", "wide") +
-          btn("mine", "ملاحظاتي والردود", "book-open", "wide")
+          btn("mine", "ملاحظاتي والردود", "book-open", "wide") +
+          "<small>تُسجَّل مدة النشاط التقريبية للإدارة العامة، وتتوقف عند مغادرة الصفحة أو بعد دقيقة من الخمول.</small>"
         : "") +
       btn("out", "تسجيل الخروج", "log-out", "wide"),
   );
@@ -454,7 +456,7 @@ function feedbackCard(m) {
     !personal && !m.own && !m.answer
       ? `<details><summary>الرد على الملاحظة</summary><form class="reply" data-id="${m.id}"><label>ردّ الإدارة<textarea rows="3" name="reply" maxlength="1500" required></textarea></label><small>يظهر الرد لصاحب الملاحظة باسم الإدارة، ولا يمكن تعديله بعد الإرسال.</small><button class="primary wide">إرسال الرد</button><div role="alert" class="error"></div></form></details>`
       : "";
-  return `<article><strong>${personal ? "ملاحظتي" : esc(m.name)}</strong><small>${stamp(m.sent)}</small><p>${esc(m.body)}</p>${answer}${form}${m.done ? "<small>تمت المعالجة</small>" : personal ? "<small>قيد المراجعة</small>" : btn("resolve-" + m.id, "تحديد كمعالَجة", "check", "link")}</article>`;
+  return `<article><strong>${personal ? "ملاحظتي" : esc(m.name)}</strong><small>${stamp(m.sent)}</small>${owner() && !personal && m.email ? '<small dir="ltr">' + esc(m.email) + "</small>" : ""}<p>${esc(m.body)}</p>${answer}${form}${m.done ? "<small>تمت المعالجة</small>" : personal ? "<small>قيد المراجعة</small>" : btn("resolve-" + m.id, "تحديد كمعالَجة", "check", "link")}</article>`;
 }
 async function inbox(before = null, mine = false, resolve = null) {
   if (!mine && !staff()) return;
@@ -485,9 +487,56 @@ async function inbox(before = null, mine = false, resolve = null) {
       "<p>تعذّر تحميل الملاحظات.</p>" + btn(first, "إعادة المحاولة", "", "wide");
   }
 }
+async function activityReport() {
+  if (!owner()) return;
+  open(
+    "نشاط المنصة",
+    '<div id="activity" aria-live="polite">جارٍ التحميل…</div>',
+  );
+  const target = $("#activity");
+  try {
+    const rows = await unwrap(db.rpc("active_time", {}));
+    if (!target.isConnected || !owner()) return;
+    const gender = (x) =>
+      x.gender === "female"
+        ? "امرأة"
+        : x.gender === "male"
+          ? "رجل"
+          : "غير محدد";
+    const metrics = [
+      ["الحسابات", rows.length],
+      ["نشط اليوم", rows.filter((x) => x.today > 0).length],
+      ["المشرفون", rows.filter((x) => x.role === "admin").length],
+      ["النساء", rows.filter((x) => x.gender === "female").length],
+      ["الرجال", rows.filter((x) => x.gender === "male").length],
+      ["غير محدد", rows.filter((x) => !x.gender).length],
+    ];
+    target.innerHTML =
+      '<div class="metrics">' +
+      metrics
+        .map(([label, n]) => "<div><b>" + n + "</b>" + label + "</div>")
+        .join("") +
+      '</div><small>تشمل الحسابات المفعّلة للأعضاء والمشرفين. الوقت تقديري منذ بدء القياس ويتوقف بعد دقيقة من الخمول.</small><label>البحث بالاسم أو البريد<input type="search" autocomplete="off"></label><div id="activityList"></div>';
+    const filter = () => {
+      const query = target.querySelector("input").value.trim().toLowerCase();
+      target.querySelector("#activityList").innerHTML =
+        rows
+          .filter((x) => (x.name + " " + x.email).toLowerCase().includes(query))
+          .map(
+            (x) =>
+              `<article><strong>${esc(x.name)}</strong> · ${gender(x)} · ${x.role === "admin" ? "مشرف" : "عضو"}<small dir="ltr">${esc(x.email)}</small><div class="summary"><div>اليوم<b>${duration(x.today)}</b></div><div>الإجمالي<b>${duration(x.total)}</b></div><div>أيام النشاط<b>${x.days}</b></div></div><small>آخر نشاط: ${x.last_seen ? stamp(x.last_seen) : "لا يوجد بعد"}</small></article>`,
+          )
+          .join("") || "<p>لا توجد نتائج</p>";
+    };
+    target.querySelector("input").oninput = filter;
+    filter();
+  } catch {
+    target.textContent = "تعذّر تحميل الإحصائيات.";
+  }
+}
 function admin() {
   const people = data.people;
-  return `<section class="panel">${btn("inbox", "صندوق الملاحظات", "message-square", "wide")}<div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
+  return `<section class="panel">${btn("inbox", "صندوق الملاحظات", "message-square", "wide")}${owner() ? btn("activity", "نشاط المنصة", "calendar-days", "wide") : ""}<div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
  <div class="card rows">${data.tasks.map((t) => `<div class="line manage"><b>${esc(t.title)}</b>${btn("edit-" + t.id, "تعديل", "pencil", "round")}${btn("remove-" + t.id, "حذف", "trash-2", "round")}</div>`).join("")}</div>
  <h2>إحصائيات اليوم</h2>
  ${(owner() ? ["admin", "member"] : ["member"])
@@ -593,6 +642,7 @@ document.addEventListener("click", async (e) => {
   }
   if (a === "feedback" && !owner()) return sendFeedback();
   if (a === "mine") return inbox(null, true);
+  if (a === "activity") return activityReport();
   if (a === "inbox") return inbox();
   if (a === "older") return inbox(+id, personal);
   if (a === "resolve") return inbox(cursor, false, +id);
@@ -802,6 +852,13 @@ checkGoogleProvider().then((enabled) => {
   google = enabled;
   if (enabled) $(".google")?.classList.remove("hidden");
 });
+const track = observeActivity((seconds) => {
+  if (data && !owner())
+    db.rpc("active_time", { elapsed: seconds }).then(
+      () => {},
+      () => {},
+    );
+});
 db.auth.onAuthStateChange((evt, session) => {
   user = session?.user;
   choice = null;
@@ -815,6 +872,7 @@ db.auth.onAuthStateChange((evt, session) => {
   epoch++;
   account = session?.user.id || "";
   bindTimer(account);
+  track(account);
   data = null;
   page = "tasks";
   hadith = null;

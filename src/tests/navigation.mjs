@@ -59,6 +59,20 @@ try {
   );
   let responded = false;
   await p.route("**/rest/v1/**", (r) => {
+    if (r.request().url().endsWith("/active_time"))
+      return r.fulfill({
+        json: [
+          {
+            name: "مريم",
+            gender: "female",
+            email: "test@example.org",
+            role: "member",
+            today: 95,
+            total: 5400,
+            days: 3,
+          },
+        ],
+      });
     if (r.request().url().endsWith("/ranking_history"))
       return r.fulfill({
         json: [
@@ -75,6 +89,7 @@ try {
             name: "سلمى",
             sent: new Date().toISOString(),
             body: "اقتراح",
+            email: "test@example.org",
             answer: args.mine || responded ? "شكرا لك" : null,
             answered_at: new Date().toISOString(),
             done: responded,
@@ -131,6 +146,8 @@ try {
   await p.reload();
   await p.waitForSelector(".task");
   assert.equal(await p.locator("[name=gender]").count(), 0);
+  await p.setViewportSize({ width: 375, height: 812 });
+  await shot("girlsHome");
   await click("task-1");
   await p.waitForSelector(".done");
   assert.equal(await p.locator("[data-act=admin]").count(), 0);
@@ -221,7 +238,13 @@ try {
   await click("previous");
   await p.waitForSelector(".rank:has-text('history@test.invalid')");
   await click("admin");
+  await click("activity");
+  await p.waitForSelector("#activityList:has-text('مريم')");
+  await p.fill("#activity input", "unknown");
+  await p.waitForSelector('#activityList:has-text("لا توجد نتائج")');
+  await click("close");
   await click("inbox");
+  await p.waitForSelector("#box:has-text('test@example.org')");
   await p.click("#box summary");
   await p.fill(".reply textarea", "شكرا لك");
   await p.click(".reply .primary");
