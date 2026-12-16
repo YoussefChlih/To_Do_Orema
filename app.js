@@ -1,3 +1,4 @@
+import { roomView, profileStats, refresh, studyUser } from "./src/study.js";
 import { classicIcon } from "./src/classic-icons.js";
 import { observeActivity, duration } from "./src/activity.js";
 import { timerView, mountTimer, bindTimer } from "./src/pomodoro.js";
@@ -199,6 +200,7 @@ function profile() {
           (rank?.place || "—") +
           "</b></div></div>"
         : "") +
+      '<section id="studyStats">جارٍ تحميل إحصائيات التركيز…</section>' +
       (data && !owner()
         ? btn("feedback", "إرسال ملاحظة", "message-square", "wide") +
           btn("mine", "ملاحظاتي والردود", "book-open", "wide") +
@@ -206,6 +208,7 @@ function profile() {
         : "") +
       btn("out", "تسجيل الخروج", "log-out", "wide"),
   );
+  profileStats();
 }
 function completeProfile() {
   main.innerHTML =
@@ -267,10 +270,14 @@ function quote() {
   paint();
 }
 async function fetchQuote() {
-  const day = data.day;
+  const day = data.day,
+    version = epoch;
   try {
-    hadith = await api();
+    const next = await api();
+    if (version !== epoch || data?.day !== day) return;
+    hadith = next;
   } catch {
+    if (version !== epoch || data?.day !== day) return;
     hadith = false;
   }
   if (data?.day === day) quote();
@@ -585,9 +592,10 @@ function render() {
       : page === "board"
         ? board()
         : page === "focus"
-          ? timerView()
+          ? timerView() + roomView()
           : admin();
   mountTimer();
+  if (page === "focus") refresh();
   if ($("#rankDay")) $("button[data-act=next]").disabled = true;
   quote();
   paint();
@@ -903,6 +911,7 @@ db.auth.onAuthStateChange((evt, session) => {
   if (session?.user.id === account) return;
   epoch++;
   account = session?.user.id || "";
+  studyUser(account);
   bindTimer(account);
   track(account);
   data = null;

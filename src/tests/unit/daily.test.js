@@ -96,6 +96,10 @@ it("shares daily hadith", async () => {
     }),
   );
   vi.stubGlobal("fetch", f);
-  expect(await dailyHadith()).toEqual(await dailyHadith());
+  const a = await dailyHadith("female"),
+    b = await dailyHadith("male");
+  expect(a).toEqual(await dailyHadith("female"));
+  expect(b).toEqual(await dailyHadith("male"));
+  expect(a.number).not.toBe(b.number);
   expect(f).toHaveBeenCalledTimes(1);
 });

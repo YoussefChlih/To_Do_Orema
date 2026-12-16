@@ -59,6 +59,41 @@ try {
   );
   const replies = [];
   await p.route("**/rest/v1/**", (r) => {
+    if (r.request().url().endsWith("/study")) {
+      const { action } = r.request().postDataJSON();
+      return r.fulfill({
+        json:
+          action === "room"
+            ? [
+                "أنا",
+                "ياسر",
+                "مريم",
+                "خالد",
+                "أمينة",
+                "عمر",
+                "إيمان",
+                "أنس",
+                "آية",
+              ].map((name, i) => ({
+                name,
+                mine: i === 0,
+                focusing: i % 3 !== 0,
+              }))
+            : action === "stats"
+              ? {
+                  day: "2026-12-16",
+                  total: 215,
+                  longest: 60,
+                  sessions: 7,
+                  days: {
+                    "2026-12-14": 50,
+                    "2026-12-15": 15,
+                    "2026-12-16": 90,
+                  },
+                }
+              : true,
+      });
+    }
     if (r.request().url().endsWith("/active_time"))
       return r.fulfill({
         json: [
@@ -191,6 +226,26 @@ try {
   await p.setViewportSize({ width: 375, height: 812 });
   if (process.env.VISUAL)
     await p.waitForSelector("#toast", { state: "hidden" });
+  await p.waitForSelector(".roster");
+  assert.equal(await p.locator(".studying").count(), 6);
+  await p.click(".jumpRoom");
+  assert((await p.locator(".diorama svg").boundingBox()).height > 230);
+  if (process.env.VISUAL)
+    await p.locator("#classroom").screenshot({ path: "../roomPink.png" });
+  await p.click(".zoomRoom");
+  assert(
+    await p
+      .locator(".diorama")
+      .evaluate((el) => el.scrollWidth > el.clientWidth),
+  );
+  await p.click(".zoomRoom");
+  await click("profile");
+  await p.waitForSelector("#studyStats svg");
+  assert((await p.locator("#studyStats svg").boundingBox()).height > 90);
+  if (process.env.VISUAL)
+    await p.locator("#studyStats").screenshot({ path: "../statistics.png" });
+  await click("close");
+  await p.evaluate(() => window.scrollTo(0, 0));
   await shot("pomoPink");
   await p.evaluate(() => (document.documentElement.dataset.style = "classic"));
   await p.evaluate(() =>
@@ -277,7 +332,9 @@ try {
   await click("close");
   profile.user_metadata.gender = "male";
   await p.evaluate(() => {
-    const key = Object.keys(localStorage).find((k) => k.startsWith("orema-") && k.includes("."));
+    const key = Object.keys(localStorage).find(
+      (k) => k.startsWith("orema-") && k.includes("."),
+    );
     const session = JSON.parse(localStorage.getItem(key));
     session.user.user_metadata.gender = "male";
     localStorage.setItem(key, JSON.stringify(session));
@@ -294,6 +351,11 @@ try {
   assert.equal(await p.locator(".task .classicIcon").count(), 9);
   await p.evaluate(() => document.fonts.ready);
   await shot("mensTasks");
+  await click("focus");
+  await p.waitForSelector(".roster");
+  await p.click(".jumpRoom");
+  if (process.env.VISUAL)
+    await p.locator("#classroom").screenshot({ path: "../roomGreen.png" });
   assert.deepEqual(errors, []);
   console.log("Mobile and desktop smoke passed");
 } finally {

@@ -1,3 +1,4 @@
+import { completeFocus, updateFocus } from "./study.js";
 const modes = ["تركيز", "استراحة قصيرة", "استراحة طويلة"];
 const defaults = () => ({
   minutes: [25, 5, 15],
@@ -10,6 +11,7 @@ let state = defaults(),
   key = "",
   sound;
 function save() {
+  updateFocus(state.phase === 0 ? state.end : 0);
   if (key) localStorage.setItem(key, JSON.stringify(state));
 }
 export function bindTimer(id) {
@@ -29,6 +31,7 @@ export function bindTimer(id) {
         state = old;
     } catch {}
   tick();
+  updateFocus(state.phase === 0 ? state.end : 0);
   if (state.end) arm();
 }
 let notes = [],
@@ -118,7 +121,10 @@ function tick() {
     if (!state.left) {
       if (scheduledFor !== state.end) chime();
       const focus = state.phase === 0;
-      if (focus) state.round++;
+      if (focus) {
+        state.round++;
+        completeFocus(state.end, state.minutes[0]);
+      }
       setMode(focus ? (state.round % 4 === 0 ? 2 : 1) : 0);
 
       const text = focus
@@ -165,7 +171,7 @@ const landscape = `<svg aria-hidden="true" class="range" viewBox="0 0 540 285" p
 <g fill="#0c3435">${Array.from({ length: 53 }, (_, i) => '<use href="#pine" transform="translate(' + (i * 10 + 5) + " " + (157 + 59 * Math.sin((i / 52) * Math.PI) - ((i * 7) % 29)) + ") scale(" + (0.62 + ((i * 11) % 17) / 20) + ')"/>').join("")}</g>
 <g fill="#fff1bc">${Array.from({ length: 25 }, (_, i) => '<circle cx="' + ((i * 143) % 538) + '" cy="' + ((i * 37) % 94) + '" r="' + (0.6 + (i % 3) * 0.28) + '"/>').join("")}</g></svg>`;
 export function timerView() {
-  return `<section id="timer" class="card panel"><h1>مؤقت التركيز</h1>
+  return `<section id="timer" class="card panel"><h1>مؤقت التركيز</h1><button class="jumpRoom">قاعة الدراسة · من يدرس الآن؟ ↓</button>
  <div class="choices">${modes.map((m, i) => '<button data-mode="' + i + '">' + m + "</button>").join("")}</div>
  <div class="clockArt">${landscape}${illustration}<div class="dial"><time dir="ltr" role="timer"></time></div></div>
  <p class="laps"></p><div id="clockNote" role="status"></div>
@@ -180,6 +186,8 @@ export function mountTimer() {
   root.onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.classList.contains("jumpRoom"))
+      return document.getElementById("classroom").scrollIntoView();
     const { mode, clock } = b.dataset;
     if (mode !== undefined) {
       if (+mode !== state.phase) setMode(+mode);
