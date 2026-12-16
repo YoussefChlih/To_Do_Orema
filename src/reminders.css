@@ -90,3 +90,35 @@
 .reader article.recited {
   border-bottom-color: var(--secondary);
 }
+
+@font-face {
+  font-family: Bouazzi;
+  src: url("/BouazziMaghribi-Regular.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: AmiriQuran;
+  src: url("/AmiriQuran-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+.reader.maghribi p,
+.reader.maghribi h3 {
+  font:
+    normal 1.65rem/2.3 Bouazzi,
+    AmiriQuran,
+    serif;
+  text-align: center;
+}
+.reader.maghribi p {
+  text-align: justify;
+  text-align-last: center;
+}
+.maghribi .quranMarks {
+  font-family: AmiriQuran, serif;
+}
+.maghribi bdi {
+  font:
+    normal 1.05rem "Vazirmatn Variable",
+    sans-serif;
+  white-space: nowrap;
+}

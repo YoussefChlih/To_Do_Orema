@@ -1,6 +1,13 @@
+import { scoreDay } from "./src/score-day.js";
 import { participation } from "./src/participation.js";
 import { localDay, windows, reminders, reconcile } from "./src/reminders.js";
-import { roomView, profileStats, refresh, studyUser } from "./src/study.js";
+import {
+  leaveRoom,
+  roomView,
+  profileStats,
+  refresh,
+  studyUser,
+} from "./src/study.js";
 import { flowerIcons } from "./src/flower-icons.js";
 import { classicIcon } from "./src/classic-icons.js";
 import { observeActivity, duration } from "./src/activity.js";
@@ -227,8 +234,7 @@ function profile() {
           btn("mine", "ملاحظاتي والردود", "book-open", "wide") +
           "<small>تُسجَّل مدة النشاط التقريبية للإدارة العامة، وتتوقف عند مغادرة الصفحة أو بعد دقيقة من الخمول.</small>"
         : "") +
-      btn("out", "تسجيل الخروج", "log-out", "wide") +
-      btn("logoutAll", "تسجيل الخروج من جميع الأجهزة", "lock-keyhole", "wide"),
+      btn("out", "تسجيل الخروج", "log-out", "wide"),
   );
   profileStats();
   const historic = $("#myScores");
@@ -303,15 +309,18 @@ function quote() {
         ? `<p>${esc(digits(hadith.text))}</p><small>الأربعون النووية · الحديث ${num(hadith.number)}</small>`
         : "<p>جارٍ التحميل…</p>");
 }
+let quoteDay, quoteRequest = 0;
 async function fetchQuote() {
+  quoteDay = scoreDay(new Date(), 0);
+  const sequence = ++quoteRequest;
   const day = data.day,
     version = epoch;
   try {
     const next = await api();
-    if (version !== epoch || data?.day !== day) return;
+    if (sequence !== quoteRequest || version !== epoch || data?.day !== day) return;
     hadith = next;
   } catch {
-    if (version !== epoch || data?.day !== day) return;
+    if (sequence !== quoteRequest || version !== epoch || data?.day !== day) return;
     hadith = false;
   }
   if (data?.day === day) quote();
@@ -329,7 +338,7 @@ async function sync(op = "state", args = {}) {
   const reading =
     op === "state" &&
     data &&
-    data.day === rankingClock.format(new Date()) &&
+    data.day === scoreDay() &&
     data.localDay === localDay();
   if (reading && backgroundRead) return false;
   cancelRead();
@@ -517,7 +526,7 @@ function board() {
       : staff()
         ? "تظهر لك أسماء المشاركين."
         : "تظهر أسماء المشاركين ونقاط اليوم فقط.") +
-    ' يتجدّد الترتيب عند منتصف الليل بتوقيت المغرب.</p><div class="card rows" id="ranks" aria-live="polite">' +
+    ' يتجدّد الترتيب الساعة 01:00 بتوقيت المغرب.</p><div class="card rows" id="ranks" aria-live="polite">' +
     rankingRows(data.board) +
     "</div></section>"
   );
@@ -864,11 +873,11 @@ document.addEventListener("click", async (e) => {
   if (a === "older") return inbox(+id, personal);
   if (a === "resolve") return inbox(cursor, false, +id);
   if (a === "profile") return profile();
-  if (a === "out" || a === "logoutAll") {
+  if (a === "out") {
     modal.close();
     try {
-      if (a === "logoutAll") await unwrap(db.auth.signOut({ scope: "global" }));
-      else await signOutLocal();
+      leaveRoom();
+      await signOutLocal();
     } catch {
       toast("تعذّر تسجيل الخروج");
     }
@@ -1184,11 +1193,8 @@ db.auth.onAuthStateChange((evt, session) => {
     if (ver === epoch) sync();
   }, 0);
 });
-const rankingClock = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "Africa/Casablanca",
-});
 function rollover() {
-  if (!data || data.day === rankingClock.format(new Date())) return false;
+  if (!data || data.day === scoreDay()) return false;
   // Never keep yesterday's checkboxes on screen during a slow or failed reload.
   data = null;
   hadith = null;
@@ -1240,6 +1246,11 @@ function mountReminders() {
   reminders({ state: data, open, api, save: sync, escape: esc, dialog: modal });
 }
 function refreshDay() {
+  if (!document.hidden && data && quoteDay !== scoreDay(new Date(), 0)) {
+    hadith = null;
+    quote();
+    fetchQuote();
+  }
   if (!document.hidden && !busy && rollover()) {
     sync();
     return;
