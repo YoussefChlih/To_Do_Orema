@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const b = await chromium.launch({ channel: "chrome" });
@@ -6,7 +7,25 @@ try {
     viewport: { width: 360, height: 760 },
     hasTouch: true,
   });
-  p.setDefaultTimeout(8000);
+  p.setDefaultTimeout(10000);
+  if (process.env.TEST_DIST) {
+    const files = new Map(
+      readdirSync("dist", { recursive: true, withFileTypes: true })
+        .filter((f) => f.isFile())
+        .map((f) => {
+          const file = f.parentPath.replaceAll("\\", "/") + "/" + f.name;
+          return [file.slice(4), file];
+        }),
+    );
+    await p.route("**/*", (r) => {
+      const u = new URL(r.request().url());
+      const file = files.get(u.pathname === "/" ? "/index.html" : u.pathname);
+      return u.origin === "http://127.0.0.1:4184" && file
+        ? r.fulfill({ path: file })
+        : r.abort();
+    });
+  }
+
   const errors = [];
   p.on("pageerror", (e) => {
     errors.push(e.message);
@@ -57,7 +76,9 @@ try {
           },
     }),
   );
-  const replies = [];
+  const replies = [],
+    messages = [];
+  let largeRoom = false;
   await p.route("**/rest/v1/**", (r) => {
     if (r.request().url().endsWith("/study")) {
       const { action } = r.request().postDataJSON();
@@ -74,11 +95,17 @@ try {
                 "إيمان",
                 "أنس",
                 "آية",
-              ].map((name, i) => ({
-                name,
-                mine: i === 0,
-                focusing: i % 3 !== 0,
-              }))
+              ]
+                .concat(
+                  largeRoom
+                    ? Array.from({ length: 37 }, (_, i) => "طالب " + (10 + i))
+                    : [],
+                )
+                .map((name, i) => ({
+                  name,
+                  mine: i === 0,
+                  focusing: i % 3 !== 0,
+                }))
             : action === "stats"
               ? {
                   day: "2026-12-16",
@@ -140,6 +167,7 @@ try {
     }
     if (r.request().url().endsWith("/feedback_box")) {
       const body = r.request().postDataJSON();
+      if (body.message) messages.push(body.message);
       return r.fulfill({
         json: body.message
           ? true
@@ -205,6 +233,9 @@ try {
   await p.fill("#passage", "سورة محمد 09-21");
   await p.click("dialog .primary");
   await p.waitForSelector("#answer");
+  await p.waitForSelector('#answer:has-text("نص تجريبي")');
+  assert.equal(await p.locator("#answer").innerText(), "نص تجريبي");
+  assert.equal(await p.locator("#modalTitle").innerText(), "تفسير السعدي");
   assert.equal(state.tasks[1].ref, "47:9-21");
   await click("close");
   await p.setViewportSize({ width: 320, height: 660 });
@@ -229,11 +260,13 @@ try {
   if (process.env.VISUAL)
     await p.waitForSelector("#toast", { state: "hidden" });
   await p.waitForSelector(".roster");
+  assert.equal(await p.locator(".roster bdi").first().innerText(), "أنت");
   assert.equal(await p.locator(".studying").count(), 6);
+  assert.equal(await p.locator("[data-seat]").count(), 45);
   await p.click(".jumpRoom");
   assert((await p.locator(".diorama svg").boundingBox()).height > 230);
   if (process.env.VISUAL)
-    await p.locator("#classroom").screenshot({ path: "../roomPink.png" });
+    await p.locator(".roomFrame").screenshot({ path: "../roomPink.png" });
   await p.click(".zoomRoom");
   assert(
     await p
@@ -243,6 +276,7 @@ try {
   await p.click(".zoomRoom");
   await click("profile");
   await p.waitForSelector("#studyStats svg");
+  assert.equal(await p.locator(".focusMetrics>div").count(), 6);
   assert((await p.locator("#studyStats svg").boundingBox()).height > 90);
   if (process.env.VISUAL)
     await p.locator("#studyStats").screenshot({ path: "../statistics.png" });
@@ -353,16 +387,24 @@ try {
   assert.equal(await p.locator(".task .classicIcon").count(), 9);
   await p.evaluate(() => document.fonts.ready);
   await shot("mensTasks");
+  largeRoom = true;
   await click("focus");
   await p.waitForSelector(".roster");
   await p.click(".jumpRoom");
   if (process.env.VISUAL)
-    await p.locator("#classroom").screenshot({ path: "../roomGreen.png" });
+    await p.locator(".roomFrame").screenshot({ path: "../roomGreen.png" });
+  assert.equal(await p.locator(".roster>div").count(), 45);
+  await p.click('[data-step="45"]');
+  assert.equal(await p.locator(".roster>div").count(), 1);
+  await p.click('[data-step="-45"]');
   await click("tasks");
   await p.waitForSelector("main:not([aria-busy])");
   const at = async (h) => {
     const date = new Date();
     date.setHours(h, 15, 0, 0);
+    state.day = date.toLocaleDateString("sv-SE", {
+      timeZone: "Africa/Casablanca",
+    });
     await p.clock.setFixedTime(date);
   };
   await at(7);
@@ -381,6 +423,42 @@ try {
   assert.equal(await morning.count(), 0);
   await click("task-2");
   await p.waitForSelector("[data-act=task-2][aria-checked=false]");
+  await at(21);
+  assert.equal(await p.locator(".eveningCard").count(), 0);
+  await at(22);
+  await p.waitForSelector(".eveningCard");
+  await click("journal");
+  await p.fill("[name=dayNote]", "يوم مثمر");
+  await p.fill("[name=appNote]", "اقتراح للقاعة");
+  await shot("checkin");
+  await p.click("#journal button");
+  await p.waitForSelector('#box:has-text("تم حفظ ملاحظتك")');
+  assert(
+    messages.at(-1).includes("يوم مثمر") &&
+      messages.at(-1).includes("اقتراح للقاعة"),
+  );
+  await click("close");
+  assert.equal(await p.locator(".eveningCard").count(), 0);
+  await p.reload();
+  await p.waitForSelector(".task");
+  assert.equal(await p.locator(".eveningCard").count(), 0);
+  await p.evaluate(() => localStorage.removeItem("orema-checkin-test"));
+  for (const role of ["admin", "superadmin"]) {
+    state.role = role;
+    await p.reload();
+    await p.waitForSelector("[data-act=admin]");
+    assert.equal(await p.locator(".eveningCard").count(), 0);
+    await click("profile");
+    await p.waitForSelector(".focusMetrics");
+    await click("close");
+  }
+  state.role = "member";
+  await p.reload();
+  await p.waitForSelector(".eveningCard");
+  await click("skipJournal");
+  await p.reload();
+  await p.waitForSelector(".task");
+  assert.equal(await p.locator(".eveningCard").count(), 0);
   await at(23);
   await p.waitForSelector("[data-reminder=quran]");
   assert.equal(await p.locator("[data-reminder]").count(), 2);
@@ -388,14 +466,40 @@ try {
   await p.getByText("نعم", { exact: true }).click();
   await p.waitForSelector("[data-reminder=evening]", { state: "detached" });
   await p.route("**/api/daily?quarter=1", (r) =>
-    r.fulfill({ json: [1, 2, 3, 4].map((a) => ({ s: 1, a, text: "اختبار" })) }),
+    r.fulfill({
+      json: [1, 2, 3, 4].map((a) => ({
+        s: a === 1 ? 1 : 2,
+        a: a === 1 ? 7 : a - 1,
+        text: "اختبار",
+      })),
+    }),
   );
   await p.click("[data-reminder=quran] button");
   await p.waitForSelector("[data-finish]");
   assert.equal(await p.locator(".reader bdi").count(), 2);
   await p.click("[data-finish]");
   await p.waitForSelector("dialog", { state: "hidden" });
-  assert.equal(state.tasks[1].ref, "1:1-2");
+  assert.deepEqual(state.tasks[1].refs, ["1:7-7", "2:1-1"]);
+  let attempts = 0;
+  await p.route("**/api/daily", (r) => {
+    const ref = r.request().postDataJSON().passage;
+    if (ref === "2:1-1" && !attempts++)
+      return r.fulfill({ status: 502, json: { error: "تعذّر التحميل" } });
+    return r.fulfill({ json: { text: "نص " + ref } });
+  });
+  await click("read-2");
+  await p.waitForSelector('#answer:has-text("1:7-7")');
+  await p.selectOption("#tafsirPassage", "1");
+  await p.waitForSelector('#answer:has-text("تعذّر التحميل")');
+  await p.click("#tafsirBody button");
+  await p.waitForSelector('#answer:has-text("2:1-1")');
+  assert.equal(
+    await p.locator("#tafsirBody a").getAttribute("href"),
+    "https://quran.com/ar/2/1/tafsirs/91",
+  );
+  await click("close");
+  assert.equal(state.tasks[1].ref, "1:7-7");
+
   assert.equal(await p.locator("[data-reminder]").count(), 0);
   assert.deepEqual(errors, []);
   console.log("Mobile and desktop smoke passed");

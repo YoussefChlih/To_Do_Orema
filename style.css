@@ -1329,3 +1329,19 @@ body:has(dialog[open]) {
 [data-style="classic"][data-theme="dark"] .classicIcon {
   --detail: #ffbb52;
 }
+
+#tafsirPassage {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 8px 0;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+}
+#tafsirBody button[hidden] {
+  display: none;
+}
