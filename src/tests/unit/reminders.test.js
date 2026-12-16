@@ -1,5 +1,11 @@
 import { it, expect, vi } from "vitest";
-import { localDay, windows, splitQuarter, reconcile } from "../../reminders.js";
+import {
+  needsQuranFont,
+  localDay,
+  windows,
+  splitQuarter,
+  reconcile,
+} from "../../reminders.js";
 import { quarter } from "../../../api/daily.js";
 import { readFileSync } from "node:fs";
 const adhkar = JSON.parse(readFileSync("public/data/adhkar.json", "utf8"));
@@ -93,4 +99,12 @@ it("uses the requested Uthmani quarter and falls back on network error", async (
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("preserves marks and rejects gaps rather than logging unread ayahs", () => {
+  expect(needsQuranFont("ٱلرَّحْمَـٰنِ")).toBe(false);
+  expect(needsQuranFont("الٓمٓ")).toBe(true);
+  expect(needsQuranFont("هُدًى ۖ")).toBe(true);
+  const verses = [1, 3, 4, 5].map((a) => ({ s: 1, a, text: "اختبار" }));
+  expect(() => splitQuarter(verses, 1)).toThrow();
 });

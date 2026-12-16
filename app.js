@@ -1,4 +1,11 @@
-import { metrics, dailyAward, rewards, clearChart } from "./src/profile.js";
+import {
+  badge,
+  drawProgress,
+  metrics,
+  dailyAward,
+  rewards,
+  clearChart,
+} from "./src/profile.js";
 import "./src/profile.css";
 import { scoreDay } from "./src/score-day.js";
 import { participation } from "./src/participation.js";
@@ -7,6 +14,7 @@ import {
   windows,
   reader,
   reminders,
+  askReading,
   reconcile,
 } from "./src/reminders.js";
 import {
@@ -228,26 +236,48 @@ function profile() {
   const percent = list.length ? Math.round((100 * count) / list.length) : 0;
   const overview = list.length
     ? `<section class="taskOverview">
-    <div class="dailyRing" style="--amount:${percent}%"><bdi>${percent}%</bdi></div>
+    <div class="dailyRing"><canvas aria-hidden="true"></canvas><bdi>${percent}%</bdi></div>
     <div><h3>إنجاز اليوم</h3><p>المهام المكتملة <bdi>${count} / ${list.length}</bdi></p>
     <p>النقاط <b>${count * 10}</b> · الترتيب <b>${rank?.place || "—"}</b></p></div></section>
     ${left.length ? `<details class="remaining"><summary>المهام المتبقية (${left.length}) · ${left.length * 10} نقطة</summary><ul>${left.map((t) => "<li>" + esc(t.title) + "</li>").join("")}</ul></details>` : "<p>أتممت كل مهام اليوم.</p>"}
-    <small>يبدأ يوم جديد للمهام الساعة 01:00 بتوقيت المغرب.</small>`
+`
     : "";
   open(
     "ملفي الشخصي",
     `<div class="personalReport">
-  <div class="profileHeading"><div><h3>${esc(name)}</h3><small dir="ltr">${esc(user.email)}</small></div><span>${role}</span></div>
-  <section id="rewards"></section>
+  <div class="profileHeading"><h3>${esc(name)}</h3><span>${role}</span></div>
+  <div class="profileSwitch" role="group" aria-label="أقسام الملف الشخصي">
+    <button type="button" data-panel="today" aria-pressed="true">إنجازي</button>
+    <button type="button" data-panel="focus" aria-pressed="false">التركيز</button>
+    <button type="button" data-panel="account" aria-pressed="false">حسابي</button>
+  </div>
+  <div id="todayPanel">
   ${overview}
-  <section id="myScores">جارٍ تحميل النقاط…</section>
-  <section id="studyStats">جارٍ تحميل إحصائيات التركيز…</section>
+  <section id="rewards"></section>
+  <details class="history"><summary>سجلّ المهام</summary><section id="myScores">جارٍ تحميل النقاط…</section><small>يبدأ يوم جديد للمهام الساعة 01:00 بتوقيت المغرب.</small></details>
+  </div>
+  <section id="focusPanel" hidden><div id="studyStats"></div></section>
+  <section id="accountPanel" hidden><h4>البريد الإلكتروني</h4><bdi dir="ltr">${esc(user.email)}</bdi>
   ${data && !owner() ? btn("feedback", "إرسال ملاحظة", "", "wide") + btn("mine", "ملاحظاتي والردود", "", "wide") + "<small>تُسجَّل مدة النشاط التقريبية للإدارة العامة، وتتوقف عند مغادرة الصفحة أو بعد دقيقة من الخمول.</small>" : ""}
   ${btn("out", "تسجيل الخروج", "", "wide")}
-  </div>`,
+  </section></div>`,
   );
   modal.scrollTop = 0;
-  profileStats();
+  const switches = modal.querySelectorAll("[data-panel]");
+  for (const button of switches) {
+    button.onclick = () => {
+      for (const option of switches) {
+        const selected = option === button;
+        option.setAttribute("aria-pressed", String(selected));
+        $("#" + option.dataset.panel + "Panel").hidden = !selected;
+      }
+      modal.scrollTop = 0;
+      if (button.dataset.panel === "focus" && !$("#studyStats").hasChildNodes())
+        profileStats();
+    };
+  }
+  if (list.length) drawProgress($("#todayPanel canvas"), count, list.length);
+
   const historic = $("#myScores");
   async function loadScores() {
     historic.textContent = "جارٍ تحميل النقاط…";
@@ -255,14 +285,12 @@ function profile() {
       const stats = await unwrap(db.rpc("my_task_stats"));
       if (!historic.isConnected) return;
       if (!Number.isFinite(stats?.total)) throw Error("scores");
-      $("#rewards").innerHTML = rewards(stats, icon);
-      historic.innerHTML = `<h4>سجلّ المهام</h4><div class="profileGrid">${metrics(
-        [
-          ["مجموع النقاط", num(stats.total)],
-          ["أفضل يوم", num(stats.best)],
-          ["أيام الإنجاز", num(stats.days)],
-        ],
-      )}</div>
+      $("#rewards").innerHTML = rewards(stats, root.dataset.style === "flower");
+      historic.innerHTML = `<div class="profileGrid">${metrics([
+        ["مجموع النقاط", num(stats.total)],
+        ["أفضل يوم", num(stats.best)],
+        ["أيام الإنجاز", num(stats.days)],
+      ])}</div>
       ${stats.days ? `<p>متوسط النقاط في أيام الإنجاز <b>${num(Math.round(stats.total / stats.days))}</b></p>` : "<p>سجّل أول إنجاز لتبدأ متابعة نقاطك.</p>"}`;
     } catch {
       historic.innerHTML =
@@ -488,7 +516,7 @@ function row(t) {
  <button class="task" data-act="task-${t.id}" role="checkbox" aria-checked="${t.done}">
  <span class="tile hue${t.id % 5}">${root.dataset.style === "classic" ? classicIcon(t.reading ? "الورد اليومي" : t.title.trim()) : icon(ico)}</span>
  <span>${esc(t.title)}${t.ref ? `<small>${(t.refs || [t.ref]).map((r) => esc(chapters[parsePassage(r).id - 1][0]) + " · <bdi>" + esc(r.split(":")[1]) + "</bdi>").join("، ")}</small>` : ""}</span>
- ${t.reading && !t.done ? '<small class="tag">السورة والآيات</small>' : ""}
+ ${t.reading && !t.done ? '<small class="tag">تسجيل الورد</small>' : ""}
  <span class="circle">${t.done ? icon("check") : ""}</span></button>
  ${t.ref ? btn("read-" + t.id, "فوائد وتدبّرات", "book-open", "link") : ""}</div>`;
 }
@@ -990,7 +1018,7 @@ document.addEventListener("click", async (e) => {
   }
   if (a === "task" && rollover()) return sync();
   if (a === "task") {
-    if (t.reading && !t.done) return reading(t);
+    if (askReading(readerOptions(), t)) return;
     button.setAttribute("aria-busy", "true");
     try {
       if ((await sync("check", { id: t.id, done: !t.done })) && !modal.open)
@@ -1304,7 +1332,7 @@ function eveningRecap() {
   const focus = slot.querySelector(".recapFocus");
   const [symbol, label] = dailyAward(count, tasks.length);
   slot.innerHTML = visible
-    ? `<button class="recap" type="button" data-act="profile"><i>${icon(symbol)}</i><span>حصيلة اليوم · ${label}<small><bdi dir="ltr">${count * 10} XP</bdi><span class="recapFocus"></span></small><small>عرض إحصائياتي وشاراتي</small></span>${icon("arrow-left")}</button>`
+    ? `<button class="recap" type="button" data-act="profile"><i>${badge(symbol, root.dataset.style === "flower")}</i><span>حصيلة اليوم · ${label}<small><bdi dir="ltr">${count * 10} XP</bdi><span class="recapFocus"></span></small><small>عرض إحصائياتي وشاراتي</small></span>${icon("arrow-left")}</button>`
     : "";
   if (visible) {
     const target = slot.querySelector(".recapFocus");

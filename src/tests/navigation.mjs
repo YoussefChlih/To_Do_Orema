@@ -361,6 +361,11 @@ try {
   assert.equal(await p.locator("[data-act=admin]").count(), 0);
   await shot("daily");
   await click("task-2");
+  assert.equal(
+    await p.locator("#modalTitle").innerText(),
+    "هل قرأت وردك القرآني اليوم؟",
+  );
+  await p.locator(".taskPrompt button").first().click();
   await p.setViewportSize({ width: 360, height: 400 });
   await p.fill("#passage", "محم");
   await click("chapter-47");
@@ -379,9 +384,10 @@ try {
   assert.equal(await p.locator("html").getAttribute("data-style"), "flower");
   assert(!/[٠-٩]/.test(await p.locator("main").innerText()));
   await click("profile");
-  assert((await p.locator("dialog").innerText()).includes(profile.email));
+  const panel = (name) => p.click("[data-panel=" + name + "]");
+  await p.click(".history summary");
   await p.waitForSelector("#myScores:has-text('65')");
-  await p.waitForSelector("#periodReport canvas[data-samples='7']");
+  await p.click(".history summary");
   await p.waitForSelector("#rewards:has-text('130 XP')");
   assert.equal(await p.locator(".medals .won").count(), 2);
   assert(
@@ -390,6 +396,18 @@ try {
   await p.locator(".remaining summary").click();
   assert.equal(await p.locator(".remaining li").count(), 7);
   await p.locator(".remaining summary").click();
+  await p.waitForFunction(() =>
+    document
+      .querySelector(".dailyRing canvas")
+      ?.getContext("2d")
+      .getImageData(0, 0, 70, 70)
+      .data.some(Boolean),
+  );
+  if (process.env.PROFILE_VISUAL)
+    await p.locator("dialog").screenshot({ path: "../dailyProfile.png" });
+  const femaleMedal = await p.locator(".medals svg").first().innerHTML();
+  await panel("focus");
+  await p.waitForSelector("#periodReport canvas[data-samples='7']");
   await p.locator("[data-period='30']").click();
   await p.waitForSelector("#periodReport canvas[data-samples='30']");
   assert(
@@ -406,6 +424,8 @@ try {
       .screenshot({ path: "../profileFocus.png" });
   }
   assert.equal(await p.locator("[name=gender]").count(), 0);
+  await panel("account");
+  assert((await p.locator("dialog").innerText()).includes(profile.email));
   await click("mine");
   await p.waitForSelector('.answer:has-text("شكرا لك")');
   assert.equal(await p.getByText("foreign-comment").count(), 0);
@@ -416,6 +436,7 @@ try {
   assert.equal(await p.locator(".reply").count(), 0);
   await click("close");
   await click("profile");
+  await panel("account");
   await click("feedback");
   await p.fill("textarea", "اقتراح");
   await p.click("#feedback .primary");
@@ -439,6 +460,7 @@ try {
   assert.equal(await p.locator("[data-seat]").count(), 3);
   await click("profile");
   assert.equal(await p.locator("[data-act=logoutAll]").count(), 0);
+  await panel("focus");
   await p.waitForSelector("#studyStats canvas[data-samples]");
   assert.equal(await p.locator(".focusMetrics>div").count(), 6);
   assert(
@@ -547,6 +569,7 @@ try {
   await click("close");
   // Let Supabase manage its own storage, including auxiliary auth keys.
   await click("profile");
+  await panel("account");
   await click("out");
   await p.waitForSelector("#authEmail");
   profile.user_metadata.gender = "male";
@@ -586,13 +609,21 @@ try {
   };
   await at(7);
   const morning = p.locator("[data-reminder=morning]");
+  await p.waitForSelector("[data-reminder=morning]");
+  assert.equal(
+    await morning.locator("strong").innerText(),
+    "هل قرأت أذكار الصباح اليوم؟",
+  );
+  assert.equal(await p.locator("[data-reminder=evening]").count(), 0);
   await morning.getByText("لا", { exact: true }).click();
   await p.waitForSelector(".reader article");
   assert.equal(await p.locator(".reader article").count(), 23);
   await p.locator("[data-count]").first().click();
   assert(await p.locator(".reader input").first().isChecked());
   await shot("morningReader");
-  await p.click("[data-finish]");
+  await p
+    .locator(".reader article input:not(:checked)")
+    .evaluateAll((boxes) => boxes.forEach((b) => b.click()));
   await p.waitForSelector("dialog", { state: "hidden" });
   assert(state.tasks[2].done);
   await p.reload();
@@ -602,12 +633,22 @@ try {
   await p.waitForSelector("[data-act=task-2][aria-checked=false]");
   await at(18, 59);
   await p.waitForSelector("[data-reminder=evening]");
+  assert.equal(
+    await p.locator("[data-reminder=evening] strong").innerText(),
+    "هل قرأت أذكار المساء اليوم؟",
+  );
   assert.equal(await p.locator(".recap").count(), 0);
   await at(19, 0);
   await p.waitForSelector(".recapFocus:has-text('90 د')");
   if (process.env.PROFILE_VISUAL) await p.screenshot({ path: "../recap.png" });
   await p.click(".recap");
   await p.waitForSelector("#rewards .levelCard");
+  if (process.env.PROFILE_VISUAL)
+    await p.locator("dialog").screenshot({ path: "../boyProfile.png" });
+  assert.notEqual(
+    await p.locator(".medals svg").first().innerHTML(),
+    femaleMedal,
+  );
   await click("close");
   await at(21);
   assert.equal(await p.locator(".eveningCard").count(), 0);
@@ -635,6 +676,8 @@ try {
     await p.waitForSelector("[data-act=admin]");
     assert.equal(await p.locator(".eveningCard").count(), 0);
     await click("profile");
+    await panel("focus");
+    await p.click("#studyStats > details summary");
     await p.waitForSelector(".focusMetrics");
     await click("close");
   }
@@ -654,13 +697,19 @@ try {
     .getByText("نعم", { exact: true })
     .click();
   await p.waitForSelector("[data-reminder=evening]", { state: "detached" });
+  const sampleVerses = [
+    { s: 1, a: 7, text: "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ" },
+    { s: 2, a: 1, text: " الٓمٓ" },
+    { s: 2, a: 2, text: "ذَٰلِكَ ٱلْكِتَـٰبُ لَا رَيْبَ ۛ فِيهِ ۛ هُدًى لِّلْمُتَّقِينَ" },
+    {
+      s: 2,
+      a: 3,
+      text: "ٱلَّذِينَ يُؤْمِنُونَ بِٱلْغَيْبِ وَيُقِيمُونَ ٱلصَّلَوٰةَ وَمِمَّا رَزَقْنَـٰهُمْ يُنفِقُونَ",
+    },
+  ];
   await p.route("**/api/daily?quarter=1", (r) =>
     r.fulfill({
-      json: [1, 2, 3, 4].map((a) => ({
-        s: a === 1 ? 1 : 2,
-        a: a === 1 ? 7 : a - 1,
-        text: "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ",
-      })),
+      json: sampleVerses,
     }),
   );
   const quran = p.locator("[data-reminder=quran]");
@@ -671,10 +720,25 @@ try {
   await quran.getByText("لا", { exact: true }).click();
   await p.waitForSelector("[data-finish]");
   assert.equal(await p.locator(".maghribi bdi").count(), 2);
+  assert.equal(await p.locator(".ayah.quranMarks").count(), 2);
   await p.evaluate(() => document.fonts.ready);
   assert(await p.evaluate(() => document.fonts.check("26px Bouazzi")));
-  if (process.env.VISUAL)
+  assert.equal(
+    await p.locator(".ayah").first().textContent(),
+    sampleVerses[0].text,
+  );
+  if (process.env.PROFILE_VISUAL)
     await p.locator("dialog").screenshot({ path: "../maghribi.png" });
+  await p.click(".scriptToggle");
+  await p.waitForSelector(".maghribi.amiri");
+  assert.equal(
+    await p.evaluate(() => localStorage.getItem("orema-quran-font")),
+    "amiri",
+  );
+  await p.evaluate(() => document.fonts.ready);
+  if (process.env.PROFILE_VISUAL)
+    await p.locator("dialog").screenshot({ path: "../amiri.png" });
+  await p.click(".scriptToggle");
   await p.click("[data-finish]");
   await p.waitForSelector("#answer .practice");
   assert.equal(await p.locator("#tafsirPassage option").count(), 2);
@@ -717,6 +781,7 @@ try {
   await p.waitForSelector("[data-act=task-1][aria-checked=false]");
   assert.equal(await p.locator(".task[aria-checked=true]").count(), 0);
   await click("profile");
+  await p.click(".history summary");
   await p.waitForSelector('#myScores:has-text("130")');
   assert.deepEqual(errors, []);
   console.log("Mobile and desktop smoke passed");

@@ -145,9 +145,12 @@
   text-align: center;
 }
 .reader.maghribi p {
-  text-align: justify;
-  text-align-last: center;
+  text-align: start;
+  overflow-wrap: normal;
+  font-synthesis: none;
+  line-height: 2.4;
 }
+.maghribi.amiri .ayah,
 .maghribi .quranMarks {
   font-family: AmiriQuran, serif;
 }
@@ -156,4 +159,39 @@
     normal 1.05rem "Vazirmatn Variable",
     sans-serif;
   white-space: nowrap;
+}
+
+.maghribi bdi {
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  width: 2em;
+  height: 2em;
+  vertical-align: middle;
+  font-size: 0.86rem;
+}
+.maghribi h3 {
+  margin-top: 14px;
+  border-block: 1px solid var(--border);
+  background: var(--tint);
+}
+.scriptToggle {
+  margin: 8px auto;
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+.scriptToggle[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--surface);
+}
+.taskPrompt {
+  margin: 14px 0 0;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.taskPrompt > div,
+.taskPrompt button {
+  flex: 1;
 }

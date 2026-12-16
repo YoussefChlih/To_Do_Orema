@@ -76,13 +76,19 @@ dialog:has(.personalReport) > .line {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: conic-gradient(var(--ink) var(--amount), var(--surface) 0);
+  position: relative;
+}
+.dailyRing canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .dailyRing bdi {
   display: grid;
   place-items: center;
-  width: 82%;
-  height: 82%;
+  width: 76%;
+  height: 76%;
   border-radius: 50%;
   font-size: 1.1rem;
   font-weight: 800;
@@ -118,9 +124,7 @@ dialog:has(.personalReport) > .line {
   padding-inline-start: 20px;
 }
 #studyStats {
-  border-block: 1px solid var(--border);
-  margin: 16px 0;
-  padding: 14px 0;
+  margin-bottom: 10px;
 }
 .focusHead {
   flex-wrap: wrap;
@@ -181,88 +185,104 @@ dialog:has(.personalReport) > .line {
   width: 100%;
   margin: 12px 0;
 }
+.profileSwitch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 4px;
+  background: var(--surface-secondary);
+  border-radius: 16px;
+  gap: 3px;
+  margin-bottom: 16px;
+}
+.profileSwitch button {
+  padding: 4px;
+  font-size: 0.9rem;
+  min-height: 44px;
+}
+.profileSwitch [aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 2px 5px #0001;
+}
+#accountPanel small {
+  margin-top: 12px;
+}
+#accountPanel bdi {
+  user-select: all;
+}
+#accountPanel .wide:last-child {
+  margin: 20px 0 6px;
+}
+.personalReport summary:focus-visible,
+.profileSwitch button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.personalReport details + details,
+.personalReport .history {
+  border-top: 1px solid var(--border);
+}
 .levelCard,
 .recap {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px;
-  border-radius: 20px;
-  background: var(--scene);
-  color: #fff;
+  gap: 12px;
 }
 .levelCard {
-  background: linear-gradient(125deg, var(--glow), var(--scene) 75%);
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.levelCard > div:last-child {
+  flex: 1;
+}
+.levelCard h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
 }
 .levelCard bdi {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: #ffedb7;
+  font-size: 0.9rem;
+  color: var(--ink);
 }
-.levelCard small,
-.recap small {
-  color: white;
+.levelCard progress {
+  display: block;
+  accent-color: var(--ink);
+  width: 100%;
+  height: 9px;
+  margin: 5px 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-secondary);
+  overflow: hidden;
 }
-.crest {
-  width: 76px;
-  aspect-ratio: 1;
-  flex: none;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: conic-gradient(#ffcf68 var(--percent), #ffffff30 0);
+.levelCard progress::-webkit-progress-bar {
+  background: var(--surface-secondary);
+}
+.levelCard progress::-webkit-progress-value {
+  background: var(--ink);
+  border-radius: 12px;
 }
 .crest svg {
-  height: 65px;
-  width: 65px;
-  padding: 12px;
-  background: var(--scene);
-  border-radius: 50%;
-  color: #ffedb7;
+  width: 56px;
+  height: 56px;
 }
 .medals {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   text-align: center;
-  margin-top: 14px;
   gap: 6px;
+  margin: 2px 0 8px;
 }
-.medals i,
-.recap i {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  width: 44px;
-  height: 44px;
-  background: #ffe3a0;
-  color: #844909;
-  box-shadow:
-    inset 0 0 0 3px #fff6,
-    inset 0 -5px #0001;
-  flex: none;
+.medals svg {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 3px;
 }
-.medals i {
-  margin: 0 auto 6px;
-}
-.medals svg,
-.recap i svg {
-  width: 25px;
-  height: 25px;
-  stroke-width: 2.2;
-}
-.medals .won:nth-child(1) i {
-  color: var(--ink);
-  background: var(--tint);
-}
-.medals .won:nth-child(2) i {
-  color: #913e14;
-  background: #ffcfac;
-}
-.medals .locked i {
-  color: var(--text-secondary);
-  background: var(--surface-secondary);
-  box-shadow: none;
-  border: 1px dashed;
+.medals .locked svg {
+  filter: grayscale(1);
+  opacity: 0.6;
 }
 .medals .locked b {
   color: var(--text-secondary);
@@ -271,15 +291,24 @@ dialog:has(.personalReport) > .line {
   width: 100%;
   justify-content: flex-start;
   text-align: start;
+  padding: 14px;
+  border-radius: 20px;
+  color: white;
   margin-bottom: 14px;
-  gap: 12px;
   background: radial-gradient(circle at 0 100%, var(--glow), var(--scene) 80%);
   font-size: 1rem;
+}
+.recap i svg {
+  width: 52px;
+  height: 52px;
+}
+.recap small {
+  color: white;
 }
 .recap:hover {
   background: var(--scene);
 }
-.recap span {
+.recap > span {
   flex: 1;
 }
 .recap small:last-child {
@@ -290,7 +319,6 @@ dialog:has(.personalReport) > .line {
   outline-color: var(--ink);
 }
 @media (max-width: 360px) {
-  .levelCard,
   .recap {
     gap: 9px;
     padding: 12px;
@@ -298,12 +326,8 @@ dialog:has(.personalReport) > .line {
   .medals b {
     font-size: 0.8rem;
   }
-  .crest {
-    width: 64px;
-  }
   .crest svg {
-    width: 54px;
-    height: 54px;
-    padding: 9px;
+    width: 46px;
+    height: 46px;
   }
 }
