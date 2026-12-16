@@ -1,12 +1,6 @@
 import { it, expect, vi, afterEach } from "vitest";
 import { parsePassage, chapters, suggest } from "../../passage.js";
 import handler, { dailyHadith } from "../../../api/daily.js";
-const generate = vi.hoisted(() => vi.fn());
-vi.mock("@google/genai", () => ({
-  GoogleGenAI: class {
-    models = { generateContent: generate };
-  },
-}));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -46,8 +40,7 @@ function request(passage, authorization = "Bearer mock") {
     res,
   ).then(() => res);
 }
-it("authenticates, strips markup, sends only source text and coalesces repeated requests", async () => {
-  vi.stubEnv("GEMINI_API_KEY", "fake");
+it("authenticates, strips markup, returns direct source text and coalesces repeated requests", async () => {
   const f = vi.fn(async (url) => {
     if (url.endsWith("/user")) return Response.json({ id: "test" });
     const ref = url.split("/").pop();
@@ -60,31 +53,21 @@ it("authenticates, strips markup, sends only source text and coalesces repeated 
     });
   });
   vi.stubGlobal("fetch", f);
-  generate.mockResolvedValue({
-    text: "العبر",
-    candidates: [{ finishReason: "STOP" }],
-  });
   expect((await request("47:9", "")).statusCode).toBe(401);
   expect((await request("47:99")).statusCode).toBe(400);
   const results = await Promise.all([request("47:9-10"), request("محمد ٩-١٠")]);
-  expect(results[1].value.text).toBe("العبر");
-  expect(generate).toHaveBeenCalledTimes(1);
-  expect(generate.mock.calls[0][0].contents).toBe(
-    "47:9-10\nتفسير 47:9\n\nتفسير 47:10",
-  );
+  expect(results[1].value.text).toBe("تفسير 47:9\n\nتفسير 47:10");
+  expect(results[0].value).toEqual(results[1].value);
   expect(
     f.mock.calls.filter(([url]) => url.includes("/tafsirs/91/")),
   ).toHaveLength(2);
 });
-it("does not generate on a missing source, times out gracefully", async () => {
-  vi.stubEnv("GEMINI_API_KEY", "fake");
+it("handles timeouts without inventing a commentary", async () => {
   vi.stubGlobal("fetch", async (url) => {
     if (url.endsWith("/user")) return Response.json({ id: "test" });
     throw new DOMException("timeout", "TimeoutError");
   });
   expect((await request("47:11")).statusCode).toBe(502);
-  vi.stubEnv("GEMINI_API_KEY", "");
-  expect((await request("47:11")).statusCode).toBe(503);
 });
 it("shares daily hadith", async () => {
   const f = vi.fn(async () =>

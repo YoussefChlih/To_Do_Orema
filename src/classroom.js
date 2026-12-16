@@ -1,3 +1,4 @@
+export const capacity = 45;
 const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
 export function scene(rows, pink) {
   const [wall, side, sky, floor, wood, accent, board] = pink
@@ -19,7 +20,7 @@ export function scene(rows, pink) {
         "#6bb7ac",
         "#113e40",
       ];
-  return `<svg viewBox="0 0 420 405" aria-hidden="true">
+  return `<svg viewBox="0 0 420 674" aria-hidden="true">
 <defs>
 <linearGradient id="night" x2="0" y2="1"><stop stop-color="${sky}"/><stop offset="1" stop-color="${side}"/></linearGradient>
 <radialGradient id="lamp"><stop stop-color="#fffab3"/><stop offset=".35" stop-color="#ffc24e" stop-opacity=".67"/><stop offset="1" stop-color="#ff9400" stop-opacity="0"/></radialGradient>
@@ -27,13 +28,13 @@ export function scene(rows, pink) {
 <g id="window"><rect width="59" height="66" rx="27" fill="url(#night)" stroke="#ffda9a" stroke-width="4"/><path d="M11 24q6 2 12-8q-1 16-12 8" fill="#fff7bd"/><path d="M4 48L20 34 37 51 46 41 55 50Q28 80 4 48" fill="${wall}"/><path d="M29 0V66M0 32H59" stroke="#ffe2bd" stroke-width="3"/></g>
 <g id="plant"><path fill="#195647" d="M0 2Q-34-10-22-22Q-10-24 0 2Q-13-41 4-37Q14-31 0 2Q15-30 24-15Q23-2 0 2"/><path d="M-13 0H13L9 19H-9Z" fill="#ffe0ba"/></g>
 </defs>
-<rect width="420" height="405" fill="url(#night)"/>
+<rect width="420" height="674" fill="url(#night)"/>
 ${repeat(43, (i) => `<circle cx="${(i * 127) % 420}" cy="${(i * 47) % 380}" r="${(i % 3) * 0.55 + 0.5}" fill="#fff6ca"/>`)}
-<path fill="${wood}" d="M7 348L413 348V357L210 400 7 357Z"/>
-<path fill="${side}" d="M7 348V122L82 30H338L413 122V348Z"/>
+<path fill="${wood}" d="M7 617L413 617V626L210 669 7 626Z"/>
+<path fill="${side}" d="M7 617V122L82 30H338L413 122V617Z"/>
 <path fill="${wall}" d="M82 30H338V122H82Z"/>
-<path fill="url(#planks)" d="M82 122H338L413 348 210 391 7 348Z"/>
-<path stroke="${wood}" stroke-width="5" fill="none" d="M7 348L82 122H338L413 348M7 122L82 30H338L413 122"/>
+<path fill="url(#planks)" d="M82 122H338L413 617 210 660 7 617Z"/>
+<path stroke="${wood}" stroke-width="5" fill="none" d="M7 617L82 122H338L413 617M7 122L82 30H338L413 122"/>
 <use href="#window" x="90" y="44"/><use href="#window" x="271" y="44"/>
 <rect x="156" y="53" width="108" height="54" fill="${board}" rx="6" stroke="#ffcb85" stroke-width="4"/>
 <text x="210" y="78" fill="#fff6de" text-anchor="middle" font-size="14" font-weight="bold">${pink ? "حديقة الورد" : "رواق الأطلس"}</text>
@@ -41,17 +42,18 @@ ${repeat(43, (i) => `<circle cx="${(i * 127) % 420}" cy="${(i * 47) % 380}" r="$
 <path d="M20 111Q210 -14 400 111" fill="none" stroke="#fff1d4"/>
 ${repeat(15, (i) => `<circle cx="${20 + (380 * i) / 14}" cy="${48 + 63 * ((i - 7) / 7) ** 2}" r="3" fill="${pink && i % 2 ? "#ffb5d8" : "#fff4ab"}"/>`)}
 <use href="#plant" x="60" y="158"/><use href="#plant" x="360" y="158"/>
-<ellipse cx="210" cy="355" rx="85" ry="20" fill="${accent}" stroke="#ffdfaf" stroke-width="3"/>
+<g transform="translate(0 269)"><ellipse cx="210" cy="355" rx="85" ry="20" fill="${accent}" stroke="#ffdfaf" stroke-width="3"/>
 <path d="M186 355h48m-24-12v24" stroke="#fff5cf" stroke-width="2"/><path d="M210 345l16 10-16 10-16-10Z" fill="${side}"/>
-${repeat(12, (i) => {
-  const row = Math.floor(i / 4),
+</g>
+${repeat(capacity, (i) => {
+  const row = Math.floor(i / 5),
     p = rows[i],
     color = (
       pink
         ? ["#ff99be", "#c5acfc", "#fdc168", "#e988a0"]
         : ["#4ca89c", "#719cd9", "#efac55", "#8aa961"]
     )[(i + row) % 4];
-  return `<g transform="translate(${210 + ((i % 4) - 1.5) * (69 + row * 12)} ${163 + row * 73}) scale(${0.87 + row * 0.105})">
+  return `<g data-seat="${i + 1}" transform="translate(${210 + (2 - (i % 5)) * (51 + row * 3.2)} ${161 + row * 43 + row * row * 1.16}) scale(${0.67 + row * 0.037})">
 <ellipse cy="21" rx="35" ry="10" fill="#301021" opacity=".24"/>
 <rect x="-15" y="-24" width="30" height="29" rx="6" fill="${side}"/>
 <path d="M-26 5V23M26 5V23" stroke="#462c32" stroke-width="4"/>

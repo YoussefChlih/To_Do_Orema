@@ -201,6 +201,15 @@ function profile() {
           (rank?.place || "—") +
           "</b></div></div>"
         : "") +
+      (data?.tasks.length
+        ? '<div class="completionBar">إنجاز اليوم · ' +
+          Math.round((completed / data.tasks.length) * 100) +
+          '%<progress max="' +
+          data.tasks.length +
+          '" value="' +
+          completed +
+          '" aria-label="إنجاز اليوم"></progress></div>'
+        : "") +
       '<section id="studyStats">جارٍ تحميل إحصائيات التركيز…</section>' +
       (data && !owner()
         ? btn("feedback", "إرسال ملاحظة", "message-square", "wide") +
@@ -357,7 +366,7 @@ function row(t) {
  <span>${esc(t.title)}${t.ref ? `<small>${(t.refs || [t.ref]).map((r) => esc(chapters[parsePassage(r).id - 1][0]) + " · <bdi>" + esc(r.split(":")[1]) + "</bdi>").join("، ")}</small>` : ""}</span>
  ${t.reading && !t.done ? '<small class="tag">السورة والآيات</small>' : ""}
  <span class="circle">${t.done ? icon("check") : ""}</span></button>
- ${t.ref ? btn("read-" + t.id, "تدبّر", "sparkles", "link") : ""}</div>`;
+ ${t.ref ? btn("read-" + t.id, "التفسير", "book-open", "link") : ""}</div>`;
 }
 function tasks() {
   const total = data.tasks.length,
@@ -375,7 +384,7 @@ function tasks() {
  <section class="scene"><span>${icon("calendar-days")}${date}</span><h1>${num(n * 10)} <small>نقطة اليوم</small></h1>
  <div class="track"><div style="width:${total ? (n / total) * 100 : 0}%"></div></div>
  <p>${n === total && n ? "اكتملت مهام اليوم، أحسنت!" : `${num(n)} من ${num(total)} مهام مكتملة`}</p></section>
- <section class="list"><div id="reminders" dir="rtl"></div><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
+ <section class="list"><div id="checkinSlot"></div><div id="reminders" dir="rtl"></div><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
  <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
  <aside id="quote" class="card"></aside></div>`;
 }
@@ -607,6 +616,7 @@ function render() {
           : admin();
   mountTimer();
   mountReminders();
+  displayCheckIn();
   if (page === "focus") refresh();
   if ($("#rankDay")) $("button[data-act=next]").disabled = true;
   quote();
@@ -619,7 +629,7 @@ function reading(task) {
  <label>السورة والآيات<input id="passage" dir="auto" name="passage" required maxlength="100" autocomplete="off" value="${esc(task.ref)}" placeholder="محمد 9-21"></label>
  <div id="suggest" aria-live="polite"></div>
  <p>مثال: سورة محمد 9-21 أو <bdi>47:9-21</bdi></p>
- <button class="wide primary">حفظ الورد وعرض العبر</button></form>`,
+ <button class="wide primary">حفظ الورد وعرض التفسير</button></form>`,
   );
   $("#passage").oninput = () => {
     $("#suggest").innerHTML = suggest($("#passage").value)
@@ -642,21 +652,19 @@ function reading(task) {
 }
 async function lessons(t) {
   open(
-    "عبر ومواعظ",
+    "تفسير السعدي",
     `<h3>سورة ${chapters[parsePassage(t.ref).id - 1][0]} · <bdi>${t.ref.split(":")[1]}</bdi></h3>
- <p id="answer" aria-live="polite">تم حفظ وردك. جارٍ إعداد الفوائد من تفسير السعدي…</p>
- <small>ملخص آلي قد يخطئ، يُرجى الرجوع إلى <a href="https://quran.com/ar/${t.ref.split("-")[0].replace(":", "/")}/tafsirs/91" target="_blank" rel="noreferrer">تفسير السعدي</a>.</small>
+ <p id="answer" aria-live="polite">جارٍ تحميل التفسير…</p>
+ <small><a href="https://quran.com/ar/${t.ref.split("-")[0].replace(":", "/")}/tafsirs/91" target="_blank" rel="noreferrer">المصدر · تفسير السعدي على موقع القرآن الكريم</a>.</small>
  ${btn("changeRef-" + t.id, "تعديل الورد", "pencil", "wide")}`,
   );
   const el = $("#answer");
   try {
-    el.textContent = digits((await api(t.ref)).text)
-      .replaceAll("**", "")
-      .replace(/^#+ /gm, "");
+    el.textContent = digits((await api(t.ref)).text);
   } catch (e) {
     el.textContent = /^[ء-ي]/.test(e.message)
       ? e.message
-      : "تعذّر تحميل الفوائد حاليًا.";
+      : "تعذّر تحميل التفسير حاليًا.";
     el.insertAdjacentHTML(
       "afterend",
       btn("read-" + t.id, "إعادة المحاولة", "", "link"),
@@ -674,6 +682,11 @@ document.addEventListener("click", async (e) => {
   if (a === "theme") {
     localStorage.theme = root.dataset.theme === "dark" ? "light" : "dark";
     return tools();
+  }
+  if (a === "journal") return journal();
+  if (a === "skipJournal" && canCheckIn()) {
+    localStorage.setItem(checkinKey(), localDay());
+    return displayCheckIn();
   }
   if (a === "feedback" && !owner()) return sendFeedback();
   if (a === "respond" && staff() && !personal) {
@@ -822,11 +835,38 @@ document.addEventListener("submit", async (e) => {
       }
       return;
     }
-    if (f.id === "feedback") {
+    if (f.id === "journal" || f.id === "feedback") {
+      const isJournal = f.id === "journal";
+      if (isJournal) {
+        if (!canCheckIn() || f.dataset.day !== localDay()) {
+          modal.close();
+          displayCheckIn();
+          return;
+        }
+        const dayNote = values.dayNote.trim(),
+          appNote = values.appNote.trim();
+        values.body =
+          dayNote || appNote
+            ? [
+                "وقفة نهاية اليوم · " + f.dataset.day,
+                dayNote && "يومي: " + dayNote,
+                appNote && "رأيي في التطبيق: " + appNote,
+              ]
+                .filter(Boolean)
+                .join("\n")
+            : "";
+      }
+      const key = checkinKey(),
+        version = epoch;
       const error = modal.querySelector(".error");
       if (!values.body.trim()) return (error.textContent = "اكتب ملاحظتك أولًا");
       try {
         await unwrap(db.rpc("feedback_box", { message: values.body.trim() }));
+        if (version !== epoch) return;
+        if (isJournal) {
+          localStorage.setItem(key, f.dataset.day);
+          displayCheckIn();
+        }
         if (f.isConnected && modal.open) {
           await inbox(null, true);
           const box = $("#box");
@@ -942,6 +982,37 @@ db.auth.onAuthStateChange((evt, session) => {
 });
 let currentWindow = "",
   nextRefresh = 0;
+function checkinKey() {
+  return "orema-checkin-" + account;
+}
+function canCheckIn() {
+  return (
+    data?.role === "member" &&
+    new Date().getHours() >= 22 &&
+    data.localDay === localDay() &&
+    localStorage.getItem(checkinKey()) !== localDay()
+  );
+}
+function displayCheckIn() {
+  const host = $("#checkinSlot");
+  if (!host) return;
+  const visible = canCheckIn();
+  if (visible === !!host.firstElementChild) return;
+  host.innerHTML = visible
+    ? `<article class="eveningCard" dir="rtl"><strong>كيف كان يومك؟</strong><p>شاركنا كيف مرّ يومك وما الذي يمكننا تحسينه في التطبيق.</p><div><button class="primary" data-act="journal">كتابة ملاحظة</button><button class="link" data-act="skipJournal">تخطّي اليوم</button></div></article>`
+    : "";
+}
+function journal() {
+  if (!canCheckIn()) return;
+  open(
+    "وقفة نهاية اليوم",
+    `<form id="journal" data-day="${localDay()}">
+ <label>كيف كان يومك؟<textarea name="dayNote" rows="3" maxlength="700" placeholder="ما الذي أسعدك أو صَعُب عليك اليوم؟"></textarea></label>
+ <label>ما رأيك في التطبيق؟<textarea name="appNote" rows="3" maxlength="700" placeholder="ميزة أعجبتك أو اقتراح للتحسين…"></textarea></label>
+ <small>يكفي ملء حقل واحد. يطّلع المشرفون على اسمك وإجابتك، ويمكنك متابعة ردودهم في «ملاحظاتي والردود».</small>
+ <button class="wide primary">إرسال للمشرفين</button></form>`,
+  );
+}
 function mountReminders() {
   const host = $("#reminders");
   if (!host) return;
@@ -950,6 +1021,7 @@ function mountReminders() {
   reminders({ state: data, open, api, save: sync, escape: esc, dialog: modal });
 }
 function refreshDay() {
+  if (!document.hidden && page === "tasks") displayCheckIn();
   if (
     !document.hidden &&
     data &&

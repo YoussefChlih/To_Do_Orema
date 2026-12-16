@@ -1,9 +1,6 @@
-import { GoogleGenAI } from "@google/genai";
 import { convert } from "html-to-text";
 import { parsePassage } from "../src/passage.js";
 
-const instruction =
-  "أنت مساعد إسلامي متخصص في تدبر القرآن الكريم. اعتمد حصرياً على نص التفسير المرفق (تفسير السعدي) للآيات المحددة دون إضافة أي معلومات أو أحكام من خارج النص. استخرج للمستخدم بأسلوب مؤثر وواضح وباللغة العربية الفصحى: 1. المعنى الإجمالي للآيات. 2. أهم الدروس والعبر والمواعظ المستفادة في نقاط عملية مختصرة. 3. فائدة إيمانية أو دعاء مستنبط من السياق.";
 const cache = new Map(),
   quotas = new Map();
 function cached(key, fn) {
@@ -122,33 +119,14 @@ export async function tafsir({ id, start, end }) {
   );
   return [...new Set(parts)].join("\n\n");
 }
-function reflect(range, uid) {
+function cachedTafsir(range, uid) {
   return cached(range.ref, async () => {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey)
-      fail(503, "خدمة التدبر غير مفعّلة حاليًا. يمكنك العودة إلى وردك لاحقًا.");
     const now = Date.now();
     for (const [id, v] of quotas) if (now > v.until) quotas.delete(id);
     if (!quotas.has(uid)) quotas.set(uid, { until: now + 60000, n: 0 });
     if (++quotas.get(uid).n > 4)
       fail(429, "محاولات كثيرة. أعد المحاولة بعد دقيقة.");
-    const source = await tafsir(range);
-    const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 22000 } });
-    const answer = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: range.ref + "\n" + source,
-      config: {
-        systemInstruction: instruction,
-        temperature: 0.2,
-        abortSignal: AbortSignal.timeout(23000),
-      },
-    });
-    if (
-      !answer.text?.match(/[ء-ي]/) ||
-      answer.candidates?.[0]?.finishReason !== "STOP"
-    )
-      throw Error("incomplete");
-    return { ref: range.ref, text: answer.text };
+    return { ref: range.ref, text: await tafsir(range) };
   });
 }
 async function body(req) {
@@ -204,7 +182,7 @@ export default async function handler(req, res) {
     } catch (e) {
       fail(400, e instanceof SyntaxError ? "طلب غير صالح" : e.message);
     }
-    res.end(JSON.stringify(await reflect(range, user.id)));
+    res.end(JSON.stringify(await cachedTafsir(range, user.id)));
   } catch (e) {
     res.statusCode = e.statusCode || 502;
     res.end(

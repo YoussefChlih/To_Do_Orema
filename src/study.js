@@ -1,4 +1,4 @@
-import { scene } from "./classroom.js";
+import { scene, capacity } from "./classroom.js";
 import { db } from "./services/supabase/client.js";
 import "./study.css";
 let account = "",
@@ -95,16 +95,16 @@ export function roomView() {
 function draw(el, people) {
   const pink = document.documentElement.dataset.style === "flower";
   if (offset >= people.length) offset = 0;
-  const rows = people.slice(offset, offset + 12);
+  const rows = people.slice(offset, offset + capacity);
   const signature = JSON.stringify([offset, people, pink]);
   if (el.dataset.view === signature) return;
-  const markup = `<div class="roomHead"><strong>قاعة الدراسة</strong><small>${people.length} متصل · ${people.filter((p) => p.focusing).length} في تركيز</small></div>
+  const markup = `<div class="roomHead"><strong>قاعة الدراسة</strong><small><bdi dir="ltr">${rows.length} / ${capacity}</bdi> مقعدًا</small><small>${people.length} متصل · ${people.filter((p) => p.focusing).length} في تركيز</small></div>
 <div class="roomFrame"><div class="diorama">${scene(rows, pink)}</div><button aria-pressed="${el.classList.contains("zoomed")}" aria-label="تكبير أو تصغير القاعة" class="zoomRoom">⛶</button></div>
-${people.length > 12 ? `<div class="roomHead"><button data-step="-12" ${offset ? "" : "disabled"}>السابقة</button>قاعة ${offset / 12 + 1} من ${Math.ceil(people.length / 12)}<button data-step="12" ${offset + 12 >= people.length ? "disabled" : ""}>التالية</button></div>` : ""}
-<div class="roster">${rows.map((p) => `<div class="${p.focusing ? "studying" : ""}"><bdi></bdi><small>${p.focusing ? "في تركيز" : "متصل"}</small></div>`).join("") || "لا أحد في القاعة حاليًا"}</div><small>تعرض القاعة أسماء المتصلين وحالتهم كل 20 ثانية.</small>`;
+${people.length > capacity ? `<div class="roomHead"><button data-step="-${capacity}" ${offset ? "" : "disabled"}>السابقة</button>قاعة ${offset / capacity + 1} من ${Math.ceil(people.length / capacity)}<button data-step="${capacity}" ${offset + capacity >= people.length ? "disabled" : ""}>التالية</button></div>` : ""}
+<div class="roster">${rows.map((p) => `<div class="${p.focusing ? "studying" : ""}"><bdi></bdi><small>${p.focusing ? "في تركيز" : "متصل"}</small></div>`).join("") || "لا أحد في القاعة حاليًا"}</div>`;
   el.dataset.view = signature;
   el.innerHTML = markup;
-  el.querySelectorAll("bdi").forEach(
+  el.querySelectorAll(".roster bdi").forEach(
     (x, i) => (x.textContent = rows[i].mine ? "أنت" : rows[i].name),
   );
   el.onclick = (e) => {
@@ -142,6 +142,32 @@ export async function profileStats() {
     const x = (i) => 34 + i * 44,
       y = (i) => 100 - (week[i] * 78) / max;
     const xp = total % 150;
+    const activeDays = Object.keys(days).sort();
+    let bestRun = 0,
+      run = 0,
+      last;
+    for (const d of activeDays) {
+      const stamp = Date.parse(d);
+      run = stamp - last === 86400000 ? run + 1 : 1;
+      bestRun = Math.max(bestRun, run);
+      last = stamp;
+    }
+    const thisMonth = activeDays
+      .filter((d) => d.startsWith(day.slice(0, 7)))
+      .reduce((sum, d) => sum + days[d], 0);
+    const previousWeek = Array.from(
+      { length: 7 },
+      (_, i) => days[shift(i - today - 7)] || 0,
+    ).reduce((a, b) => a + b, 0);
+    const metrics = [
+      ["تركيز اليوم", fmt(days[day] || 0)],
+      ["هذا الشهر", fmt(thisMonth)],
+      ["الأسبوع الماضي", fmt(previousWeek)],
+      ["متوسط الجلسة", fmt(sessions ? Math.round(total / sessions) : 0)],
+      ["أيام النشاط", activeDays.length],
+      ["أطول سلسلة", bestRun + " يوم"],
+    ];
+
     el.innerHTML = `<div class="level"><strong>✦ المستوى ${1 + Math.floor(total / 150)}</strong> · ${sessions} جلسات مكتملة<progress value="${xp}" max="150"></progress>${total} نقطة تركيز · تبقّى ${150 - xp} للمستوى التالي</div>
 <div class="summary"><div>🔥<b>${streak}</b>أيام متتالية</div><div>📚<b>${fmt(total)}</b>وقت التركيز</div><div>⏰<b>${fmt(longest)}</b>أطول جلسة</div></div>
 <div class="roomHead"><strong>هذا الأسبوع</strong><small>${fmt(week.reduce((a, b) => a + b, 0))}</small></div>
@@ -154,6 +180,7 @@ ${[0, 1, 2, 3].map((i) => `<path d="M28 ${100 - i * 26}h282" stroke="var(--borde
         " ",
       )}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
 ${["إث", "ث", "أر", "خ", "ج", "س", "أح"].map((d, i) => `<text x="${x(i)}" y="124">${d}</text>${i <= today ? `<circle cx="${x(i)}" cy="${y(i)}" r="5" fill="${i === today ? "var(--primary)" : "var(--surface)"}" stroke="var(--ink)" stroke-width="2"/><text x="${x(i)}" y="${y(i) - 10}">${week[i]}</text>` : ""}`).join("")}</svg>
+<div class="focusMetrics">${metrics.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join("")}</div>
 <small>دقائق الجلسات المكتملة · نقطة لكل دقيقة، منفصلة عن ترتيب المهام.</small>${pending().length ? "<p>بعض الجلسات بانتظار المزامنة</p>" : ""}`;
   } catch {
     el.textContent = "تعذّر تحميل إحصائيات التركيز.";
