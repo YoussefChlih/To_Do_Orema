@@ -34,18 +34,20 @@ export function reconcile(state) {
   for (const task of state.tasks) {
     if (!kind(task)) continue;
     const log = state.readings[task.id];
-    // Keep checks from older app versions on devices using the ranking timezone.
-    if (
-      !log &&
-      state.localDay === state.day &&
-      task.done &&
-      Intl.DateTimeFormat().resolvedOptions().timeZone === "Africa/Casablanca"
-    )
-      continue;
-    task.done = !!log?.done;
-    task.ref = task.done ? log.refs?.[0] : null;
-    task.refs = task.done ? log.refs : null;
+    // Only the score day's server checks determine the task list.
+    task.reminderDone = log
+      ? log.done
+      : state.day === state.localDay && task.done;
     task.advanced = log?.advanced;
+    if (task.done && task.ref && log?.refs?.[0] === task.ref) {
+      task.refs = log.refs.filter((ref) => {
+        try {
+          return parsePassage(ref).ref === ref;
+        } catch {
+          return false;
+        }
+      });
+    }
   }
   return state;
 }
@@ -91,7 +93,7 @@ export function reminders({ state, open, api, save, escape, dialog }) {
   if (!host || (state.localDay && state.localDay !== localDay())) return;
   for (const type of windows()) {
     const task = state.tasks.find((t) => kind(t) === type);
-    if (!task || task.done || task.advanced) continue;
+    if (!task || (task.reminderDone ?? task.done) || task.advanced) continue;
     const q = type === "quran",
       day = localDay();
     const card = document.createElement("article");

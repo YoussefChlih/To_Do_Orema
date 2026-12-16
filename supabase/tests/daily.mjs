@@ -290,6 +290,55 @@ try {
     (await local({ ...finish, eighth_index: 480 }, "check")).eighth_index,
     1,
   );
+  await db.exec("reset role");
+  await db.exec(
+    readFileSync("supabase/migrations/011_private_comments.sql", "utf8"),
+  );
+  const comment = (target, body) =>
+    db.query("select public.feedback_comment($1,$2)", [target, body]);
+  const totals = async () =>
+    (await db.query("select public.my_task_stats() as stats")).rows[0].stats;
+  await db.exec("set role anon");
+  await assert.rejects(comment(1, "forbidden"));
+  await assert.rejects(totals());
+  await as(3);
+  await assert.rejects(comment(2, "forbidden"));
+  await assert.rejects(comment(1, "    "));
+  await comment(1, "my follow-up");
+  assert.equal((await thread(true))[0].replies.at(-1).author, "member");
+  await as(4);
+  assert.equal(
+    JSON.stringify(await thread(true)).includes("my follow-up"),
+    false,
+  );
+  await assert.rejects(comment(1, "forbidden"));
+  await as(1);
+  await thread(false, 1, "new answer");
+  await as(3);
+  assert.deepEqual(
+    (await thread(true))[0].replies.slice(-2).map((r) => r.body),
+    ["my follow-up", "new answer"],
+  );
+  const prior = await totals();
+  await db.exec("reset role");
+  await db.query(
+    "insert into orema_private.daily_scores values((" + today + ")-10,$1,70)",
+    [id(3)],
+  );
+  await db.query(
+    "insert into orema_private.checks values((" + today + ")-10,$1,8,null)",
+    [id(3)],
+  );
+  await as(3);
+  assert.equal((await totals()).total, prior.total + 70);
+  assert.equal((await rpc()).tasks.find((t) => t.id === 8).done, false);
+  await assert.rejects(
+    local({ day: "2001-01-01", id: 8, done: true }, "check"),
+    /stale_day/,
+  );
+  await as(4);
+  assert(!JSON.stringify(await thread(true)).includes("new answer"));
+
   console.log("Daily permissions, privacy, scoring and admin tests OK");
 } finally {
   await db.close();

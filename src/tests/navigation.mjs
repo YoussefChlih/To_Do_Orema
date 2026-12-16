@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 const b = await chromium.launch({ channel: "chrome" });
@@ -9,6 +9,17 @@ try {
   });
   p.setDefaultTimeout(10000);
   if (process.env.TEST_DIST) {
+    const policy = JSON.parse(readFileSync("vercel.json", "utf8"))
+      .headers.find((rule) => rule.source === "/(.*)")
+      .headers.find((h) => h.key === "Content-Security-Policy").value;
+    assert.match(policy, /form-action 'none'(?:;|$)/);
+    // The CI build uses a fictitious Supabase origin. All API calls are mocked.
+    const headers = {
+      "Content-Security-Policy": policy.replace(
+        /https:\/\/[a-z0-9]+\.supabase\.co/,
+        "$& https://orema.invalid",
+      ),
+    };
     const files = new Map(
       readdirSync("dist", { recursive: true, withFileTypes: true })
         .filter((f) => f.isFile())
@@ -21,11 +32,12 @@ try {
       const u = new URL(r.request().url());
       const file = files.get(u.pathname === "/" ? "/index.html" : u.pathname);
       return u.origin === "http://127.0.0.1:4184" && file
-        ? r.fulfill({ path: file })
+        ? r.fulfill({ path: file, ...(u.pathname === "/" ? { headers } : {}) })
         : r.abort();
     });
   }
 
+  const comments = [];
   const errors = [];
   p.on("pageerror", (e) => {
     errors.push(e.message);
@@ -141,6 +153,18 @@ try {
           { name: "سلمى", place: 1, points: 40, email: "history@test.invalid" },
         ],
       });
+    if (r.request().url().endsWith("/feedback_comment")) {
+      const { target, message } = r.request().postDataJSON();
+      assert.equal(target, 1);
+      comments.push({
+        author: "member",
+        body: message,
+        sent: new Date().toISOString(),
+      });
+      return r.fulfill({ json: true });
+    }
+    if (r.request().url().endsWith("/my_task_stats"))
+      return r.fulfill({ json: { total: 130, best: 70, days: 2 } });
     if (r.request().url().endsWith("/feedback_thread")) {
       const args = r.request().postDataJSON();
       if (args.reply) {
@@ -152,16 +176,23 @@ try {
         json: [
           {
             id: 1,
+            own: args.mine,
             name: "سلمى",
             sent: new Date().toISOString(),
             body: "اقتراح",
             email: "test@example.org",
             replies: args.mine
-              ? [{ body: "شكرا لك", sent: new Date().toISOString() }]
+              ? [
+                  { body: "شكرا لك", sent: new Date().toISOString() },
+                  ...comments,
+                ]
               : replies,
             answered_at: new Date().toISOString(),
             done: true,
           },
+          ...(args.mine
+            ? [{ id: 2, own: false, body: "foreign-comment" }]
+            : []),
         ],
       });
     }
@@ -191,6 +222,46 @@ try {
   await p.route("**/api/daily", (r) =>
     r.fulfill({ json: { number: 1, text: "نص تجريبي" } }),
   );
+  const leaks = [];
+  p.on("request", (r) => {
+    if (
+      new URL(r.url()).searchParams.has("password") &&
+      !r.isNavigationRequest()
+    )
+      leaks.push(r.method());
+  });
+  await p.goto(
+    "http://127.0.0.1:4184/?email=example%40example.invalid&password=dummy-only&keep=ok",
+  );
+  await p.waitForSelector("#authEmail");
+  assert.equal(new URL(p.url()).search, "?keep=ok");
+  assert.equal(await p.locator("#auth").getAttribute("method"), "post");
+  await p.fill("#authEmail", "example@example.invalid");
+  await p.fill("#authPassword", "dummy-only");
+  assert.deepEqual(
+    await p
+      .locator("#auth")
+      .evaluate((f) => Array.from(new FormData(f).keys())),
+    [],
+  );
+  assert.equal(
+    await p.evaluate(
+      () =>
+        new Promise((resolve) => {
+          document.addEventListener(
+            "securitypolicyviolation",
+            (e) => resolve(e.violatedDirective),
+            { once: true },
+          );
+          HTMLFormElement.prototype.submit.call(
+            document.querySelector("#auth"),
+          );
+        }),
+    ),
+    "form-action",
+  );
+  assert.equal(new URL(p.url()).search, "?keep=ok");
+  assert.deepEqual(leaks, []);
   await p.goto("http://127.0.0.1:4184/");
   const click = (act) =>
     p
@@ -208,8 +279,8 @@ try {
   await p.check("[value=female]");
   assert.equal(await p.inputValue("[name=name]"), "تجربة");
   const signup = p.waitForRequest((r) => r.url().includes("/auth/v1/signup"));
-  await p.fill("[name=email]", "user@example.org");
-  await p.fill("[name=password]", "password");
+  await p.fill("#authEmail", "user@example.org");
+  await p.fill("#authPassword", "password");
   await shot("login");
   await p.click("button.primary");
   assert.equal((await signup).postDataJSON().data.gender, "female");
@@ -246,6 +317,11 @@ try {
   assert.equal(await p.locator("[name=gender]").count(), 0);
   await click("mine");
   await p.waitForSelector('.answer:has-text("شكرا لك")');
+  assert.equal(await p.getByText("foreign-comment").count(), 0);
+  await click("comment-1");
+  await p.fill(".comment textarea", "متابعة");
+  await p.click(".comment button");
+  await p.waitForSelector('.answer:has-text("متابعة")');
   assert.equal(await p.locator(".reply").count(), 0);
   await click("close");
   await click("profile");
@@ -482,6 +558,7 @@ try {
   assert.deepEqual(state.tasks[1].refs, ["1:7-7", "2:1-1"]);
   let attempts = 0;
   await p.route("**/api/daily", (r) => {
+    if (r.request().method() === "GET") return r.fallback();
     const ref = r.request().postDataJSON().passage;
     if (ref === "2:1-1" && !attempts++)
       return r.fulfill({ status: 502, json: { error: "تعذّر التحميل" } });
@@ -501,6 +578,21 @@ try {
   assert.equal(state.tasks[1].ref, "1:7-7");
 
   assert.equal(await p.locator("[data-reminder]").count(), 0);
+  const tomorrow = new Date(state.day + "T12:00:00Z");
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  state.day = tomorrow.toLocaleDateString("sv-SE", {
+    timeZone: "Africa/Casablanca",
+  });
+  state.tasks.forEach((t) =>
+    Object.assign(t, { done: false, ref: null, refs: null }),
+  );
+  state.board = [];
+  await p.clock.setFixedTime(tomorrow);
+  await p.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await p.waitForSelector("[data-act=task-1][aria-checked=false]");
+  assert.equal(await p.locator(".task[aria-checked=true]").count(), 0);
+  await click("profile");
+  await p.waitForSelector('#myScores:has-text("130")');
   assert.deepEqual(errors, []);
   console.log("Mobile and desktop smoke passed");
 } finally {

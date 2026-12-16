@@ -18,6 +18,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check public/guard.js
           node --check api/daily.js
           node --check supabase/tests/daily.mjs
           node --check server.mjs
@@ -30,3 +31,8 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://orema.invalid
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
         run: npm run build
+      - name: Check login privacy, feedback and daily reset in Chrome
+        env:
+          TEST_DIST: "1"
+          TZ: Africa/Casablanca
+        run: npm run test:ui
