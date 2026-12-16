@@ -64,6 +64,22 @@ try {
           { name: "سلمى", place: 1, points: 40, email: "history@test.invalid" },
         ],
       });
+    if (r.request().url().endsWith("/feedback_box")) {
+      const body = r.request().postDataJSON();
+      return r.fulfill({
+        json: body.message
+          ? true
+          : [
+              {
+                id: 1,
+                name: "سلمى",
+                sent: new Date().toISOString(),
+                done: !!body.resolve_id,
+                body: "اقتراح",
+              },
+            ],
+      });
+    }
     const { op, args } = r.request().postDataJSON();
     if (op === "check") Object.assign(state.tasks[args.id - 1], args);
     r.fulfill({ json: state });
@@ -119,7 +135,30 @@ try {
   await click("profile");
   assert((await p.locator("dialog").innerText()).includes(profile.email));
   assert.equal(await p.locator("[name=gender]").count(), 0);
-  await click("close");
+  await click("feedback");
+  await p.fill("textarea", "اقتراح");
+  await p.click("#feedback .primary");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  await click("focus");
+  await p.setViewportSize({ width: 375, height: 812 });
+  if (process.env.VISUAL)
+    await p.waitForSelector("#toast", { state: "hidden" });
+  await shot("pomoPink");
+  await p.evaluate(() => (document.documentElement.dataset.style = "classic"));
+  await p.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished)),
+  );
+  await shot("pomoGreen");
+  await p.evaluate(() => (document.documentElement.dataset.style = "flower"));
+  await p.setViewportSize({ width: 320, height: 660 });
+  assert.equal(await p.locator("time").innerText(), "25:00");
+  await p.click("[data-clock=play]");
+  await p.waitForFunction(
+    () => document.querySelector("time").textContent !== "25:00",
+  );
+  await p.click("[data-clock=play]");
+  await p.click('[data-mode="2"]');
+  assert.equal(await p.locator("time").innerText(), "15:00");
   await click("theme");
   await shot("flower");
   for (const width of [320, 375, 768, 1024, 1400]) {
@@ -133,7 +172,8 @@ try {
   await shot("wide");
   await click("board");
   await p.waitForSelector(".panel");
-  assert(!(await p.locator(".rank").innerText()).includes("أحمد"));
+  assert((await p.locator(".rank").innerText()).includes("أحمد"));
+  assert(!(await p.locator(".rank").innerText()).includes("@"));
   assert.equal(await p.locator("#rankDay").count(), 0);
   state.role = "admin";
   state.people = [];
@@ -158,6 +198,10 @@ try {
   await click("previous");
   await p.waitForSelector(".rank:has-text('history@test.invalid')");
   await click("admin");
+  await click("inbox");
+  await click("resolve-1");
+  await p.waitForSelector('#box:has-text("تمت المعالجة")');
+  await click("close");
   await click("add");
   await p.waitForSelector("#manage");
   assert.deepEqual(errors, []);

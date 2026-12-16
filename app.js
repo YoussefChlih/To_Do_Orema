@@ -1,3 +1,4 @@
+import { timerView, mountTimer, bindTimer } from "./src/pomodoro.js";
 import "@fontsource-variable/vazirmatn";
 import "./style.css";
 import {
@@ -13,6 +14,8 @@ import {
   MoonStar,
   ListChecks,
   CircleUserRound,
+  Timer,
+  MessageSquare,
   Trophy,
   ShieldCheck,
   Check,
@@ -69,6 +72,8 @@ const paint = () =>
       MoonStar,
       ListChecks,
       CircleUserRound,
+      Timer,
+      MessageSquare,
       Trophy,
       ShieldCheck,
       Check,
@@ -191,6 +196,9 @@ function profile() {
           "</b></div><div>الترتيب<b>" +
           (rank?.place || "—") +
           "</b></div></div>"
+        : "") +
+      (data && !owner()
+        ? btn("feedback", "إرسال ملاحظة", "message-square", "wide")
         : "") +
       btn("out", "تسجيل الخروج", "log-out", "wide"),
   );
@@ -357,7 +365,7 @@ function rankingRows(rows) {
         (
           r,
         ) => `<div class="line rank ${r.mine ? "mine" : ""}"><span class="badge b${r.place}">${r.place <= 3 ? icon("medal") : ""}${num(r.place)}</span>
- <b>${staff() && r.name ? esc(r.name) + (r.mine ? " (أنت)" : "") : r.mine ? "أنت" : "مشارك " + num(r.alias)}${owner() && r.email ? '<small dir="ltr">' + esc(r.email) + "</small>" : ""}</b><strong>${num(r.points)} نقطة</strong></div>`,
+ <b>${r.name ? esc(r.name) + (r.mine ? " (أنت)" : "") : r.mine ? "أنت" : "مشارك " + num(r.alias)}${owner() && r.email ? '<small dir="ltr">' + esc(r.email) + "</small>" : ""}</b><strong>${num(r.points)} نقطة</strong></div>`,
       )
       .join("") || "<p>لا توجد نقاط مسجّلة في هذا اليوم.</p>"
   );
@@ -388,7 +396,7 @@ function board() {
       ? "تظهر لك الأسماء والبريد الإلكتروني."
       : staff()
         ? "تظهر لك أسماء المشاركين."
-        : "تظهر النقاط فقط بأسماء مستعارة.") +
+        : "تظهر أسماء المشاركين ونقاط اليوم فقط.") +
     ' يتجدّد الترتيب عند منتصف الليل بتوقيت المغرب.</p><div class="card rows" id="ranks" aria-live="polite">' +
     rankingRows(data.board) +
     "</div></section>"
@@ -422,9 +430,62 @@ async function loadDay(day) {
 document.addEventListener("change", (e) => {
   if (e.target.id === "rankDay") loadDay(e.target.value);
 });
+function sendFeedback() {
+  open(
+    "ملاحظاتك",
+    '<form id="feedback"><label>ما الذي تقترح تحسينه؟<textarea required name="body" rows="5" maxlength="1500" placeholder="اقتراح، مشكلة أو ملاحظة…"></textarea></label><small>يصل نص الرسالة واسمك إلى المشرفين والمشرف العام فقط.</small><button class="primary wide">إرسال الملاحظة</button></form>',
+  );
+  $("#feedback textarea").focus();
+}
+let cursor = null,
+  inboxVersion = 0;
+async function inbox(before = null, resolve = null) {
+  if (!staff()) return;
+  const version = ++inboxVersion;
+  cursor = before;
+  open(
+    "صندوق الملاحظات",
+    '<div id="box" aria-live="polite">جارٍ التحميل…</div>',
+  );
+  const el = $("#box");
+  try {
+    const items = await unwrap(
+      db.rpc("feedback_box", { before_id: before, resolve_id: resolve }),
+    );
+    if (!el.isConnected || !modal.open || version !== inboxVersion) return;
+    el.innerHTML =
+      (items
+        .map(
+          (m) =>
+            "<article><strong>" +
+            esc(m.name) +
+            "</strong><small>" +
+            new Date(m.sent).toLocaleString("ar-MA-u-nu-latn", {
+              timeZone: "Africa/Casablanca",
+            }) +
+            "</small><p>" +
+            esc(m.body) +
+            "</p>" +
+            (m.done
+              ? "<small>تمت المعالجة</small>"
+              : btn("resolve-" + m.id, "تحديد كمعالَجة", "check", "link")) +
+            "</article>",
+        )
+        .join("") || "<p>لا توجد ملاحظات هنا.</p>") +
+      (items.length === 20
+        ? btn("older-" + items.at(-1).id, "الأقدم", "", "wide")
+        : "") +
+      (before ? btn("inbox", "العودة إلى الأحدث", "", "wide") : "");
+    paint();
+  } catch {
+    el.innerHTML =
+      "<p>تعذّر تحميل الملاحظات.</p>" +
+      btn("inbox", "إعادة المحاولة", "", "wide");
+  }
+}
 function admin() {
   const people = data.people;
-  return `<section class="panel"><div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
+  return `<section class="panel">${btn("inbox", "صندوق الملاحظات", "message-square", "wide")}<div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
  <div class="card rows">${data.tasks.map((t) => `<div class="line manage"><b>${esc(t.title)}</b>${btn("edit-" + t.id, "تعديل", "pencil", "round")}${btn("remove-" + t.id, "حذف", "trash-2", "round")}</div>`).join("")}</div>
  <h2>إحصائيات اليوم</h2>
  ${(owner() ? ["admin", "member"] : ["member"])
@@ -446,13 +507,21 @@ function admin() {
 function render() {
   nav.innerHTML = [
     ["tasks", "مهامي", "list-checks"],
+    ["focus", "تركيز", "timer"],
     ["board", "الترتيب", "trophy"],
     ...(staff() ? [["admin", "الإدارة", "shield-check"]] : []),
   ]
     .map(([k, t, i]) => btn(k, t, i, k === page ? "active" : ""))
     .join("");
   main.innerHTML =
-    page === "tasks" ? tasks() : page === "board" ? board() : admin();
+    page === "tasks"
+      ? tasks()
+      : page === "board"
+        ? board()
+        : page === "focus"
+          ? timerView()
+          : admin();
+  mountTimer();
   if ($("#rankDay")) $("button[data-act=next]").disabled = true;
   quote();
   paint();
@@ -520,6 +589,10 @@ document.addEventListener("click", async (e) => {
     localStorage.theme = root.dataset.theme === "dark" ? "light" : "dark";
     return tools();
   }
+  if (a === "feedback" && !owner()) return sendFeedback();
+  if (a === "inbox") return inbox();
+  if (a === "older") return inbox(+id);
+  if (a === "resolve") return inbox(cursor, +id);
   if (a === "profile") return profile();
   if (a === "out") {
     modal.close();
@@ -554,10 +627,11 @@ document.addEventListener("click", async (e) => {
   }
   if (a === "refresh") return sync();
   if (a === "retry") return fetchQuote();
-  if (["tasks", "board", "admin"].includes(a)) {
+  if (["tasks", "board", "admin", "focus"].includes(a)) {
     page = a;
     render();
     window.scrollTo(0, 0);
+    if (page === "focus") return;
     return sync();
   }
   if (a === "task") {
@@ -626,6 +700,21 @@ document.addEventListener("submit", async (e) => {
   if (submit.disabled) return;
   submit.disabled = true;
   try {
+    if (f.id === "feedback") {
+      const error = modal.querySelector(".error");
+      if (!values.body.trim()) return (error.textContent = "اكتب ملاحظتك أولًا");
+      try {
+        await unwrap(db.rpc("feedback_box", { message: values.body.trim() }));
+        if (f.isConnected && modal.open) modal.close();
+        toast("وصلت ملاحظتك إلى الإدارة، شكرًا لك!");
+      } catch (e) {
+        error.textContent =
+          e.message === "slow_down"
+            ? "انتظر دقيقة قبل الإرسال مجددًا."
+            : "تعذّر الإرسال، حاول مرة أخرى.";
+      }
+      return;
+    }
     if (f.id === "complete") {
       const result = await unwrap(
         db.auth.updateUser({ data: { gender: values.gender } }),
@@ -698,6 +787,7 @@ db.auth.onAuthStateChange((evt, session) => {
   if (session?.user.id === account) return;
   epoch++;
   account = session?.user.id || "";
+  bindTimer(account);
   data = null;
   page = "tasks";
   hadith = null;
