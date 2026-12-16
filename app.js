@@ -349,19 +349,79 @@ function tasks() {
  <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
  <aside id="quote" class="card"></aside></div>`;
 }
-function board() {
-  return `<section class="panel"><h1>ترتيب اليوم</h1><p>${icon("lock-keyhole")} ${owner() ? "تظهر لك الأسماء والبريد الإلكتروني." : staff() ? "تظهر لك أسماء المشاركين." : "تظهر النقاط فقط بأسماء مستعارة."} يتجدّد الترتيب عند منتصف الليل بتوقيت المغرب.</p>
- <div class="card rows">${
-   data.board
-     .map(
-       (
-         r,
-       ) => `<div class="line rank ${r.mine ? "mine" : ""}"><span class="badge b${r.place}">${r.place <= 3 ? icon("medal") : ""}${num(r.place)}</span>
+
+function rankingRows(rows) {
+  return (
+    rows
+      .map(
+        (
+          r,
+        ) => `<div class="line rank ${r.mine ? "mine" : ""}"><span class="badge b${r.place}">${r.place <= 3 ? icon("medal") : ""}${num(r.place)}</span>
  <b>${staff() && r.name ? esc(r.name) + (r.mine ? " (أنت)" : "") : r.mine ? "أنت" : "مشارك " + num(r.alias)}${owner() && r.email ? '<small dir="ltr">' + esc(r.email) + "</small>" : ""}</b><strong>${num(r.points)} نقطة</strong></div>`,
-     )
-     .join("") || "<p>لم يسجّل أحد نقاطًا بعد.</p>"
- }</div></section>`;
+      )
+      .join("") || "<p>لا توجد نقاط مسجّلة في هذا اليوم.</p>"
+  );
 }
+function shiftDay(day, n) {
+  const date = new Date(day + "T12:00:00Z");
+  date.setUTCDate(date.getUTCDate() + n);
+  return date.toISOString().slice(0, 10);
+}
+function board() {
+  return (
+    '<section class="panel"><h1 id="rankTitle">ترتيب اليوم</h1>' +
+    (staff()
+      ? '<div class="archive">' +
+        btn("previous", "السابق") +
+        '<input aria-label="تاريخ الترتيب" id="rankDay" type="date" lang="en" dir="ltr" max="' +
+        data.day +
+        '" value="' +
+        data.day +
+        '">' +
+        btn("next", "التالي") +
+        btn("today", "اليوم", "", "active") +
+        "</div>"
+      : "") +
+    "<p>" +
+    icon("lock-keyhole") +
+    (owner()
+      ? "تظهر لك الأسماء والبريد الإلكتروني."
+      : staff()
+        ? "تظهر لك أسماء المشاركين."
+        : "تظهر النقاط فقط بأسماء مستعارة.") +
+    ' يتجدّد الترتيب عند منتصف الليل بتوقيت المغرب.</p><div class="card rows" id="ranks" aria-live="polite">' +
+    rankingRows(data.board) +
+    "</div></section>"
+  );
+}
+let requestId = 0;
+async function loadDay(day) {
+  const input = $("#rankDay"),
+    target = $("#ranks");
+  if (!staff() || !input) return;
+  const version = ++requestId;
+  if (!day || day > data.day || day < "0001-01-01") day = data.day;
+  input.value = day;
+  $("#rankTitle").textContent =
+    day === data.day ? "ترتيب اليوم" : "سجل الترتيب · " + day;
+  $("button[data-act=next]").disabled = day === data.day;
+  if (day === data.day) return sync();
+  target.innerHTML = "<p>جارٍ تحميل الترتيب…</p>";
+  try {
+    const rows = await unwrap(db.rpc("ranking_history", { requested: day }));
+    if (version !== requestId || !target.isConnected) return;
+    target.innerHTML = rankingRows(rows);
+    paint();
+  } catch {
+    if (version === requestId && target.isConnected)
+      target.innerHTML =
+        "<p>تعذّر تحميل سجل الترتيب.</p>" +
+        btn("reloadDay", "إعادة المحاولة", "", "wide");
+  }
+}
+document.addEventListener("change", (e) => {
+  if (e.target.id === "rankDay") loadDay(e.target.value);
+});
 function admin() {
   const people = data.people;
   return `<section class="panel"><div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
@@ -393,6 +453,7 @@ function render() {
     .join("");
   main.innerHTML =
     page === "tasks" ? tasks() : page === "board" ? board() : admin();
+  if ($("#rankDay")) $("button[data-act=next]").disabled = true;
   quote();
   paint();
 }
@@ -479,6 +540,18 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (busy) return toast("جارٍ الحفظ، انتظر لحظة");
+  if (
+    staff() &&
+    $("#rankDay") &&
+    ["today", "previous", "next", "reloadDay"].includes(a)
+  ) {
+    const d = $("#rankDay").value || data.day;
+    return loadDay(
+      a === "today"
+        ? data.day
+        : shiftDay(d, a === "previous" ? -1 : a === "next" ? 1 : 0),
+    );
+  }
   if (a === "refresh") return sync();
   if (a === "retry") return fetchQuote();
   if (["tasks", "board", "admin"].includes(a)) {

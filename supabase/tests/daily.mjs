@@ -32,7 +32,22 @@ try {
   await db.exec(migration);
   await db.exec(readFileSync("supabase/migrations/003_ranking.sql", "utf8"));
 
+  const today = "(now() at time zone 'Africa/Casablanca')::date";
+  const history = async (offset = 1) =>
+    (
+      await db.query(
+        "select public.ranking_history(" + today + "-$1::int) as scores",
+        [offset],
+      )
+    ).rows[0].scores;
+  await db.exec(
+    "insert into orema_private.checks(day,person,task) select " +
+      today +
+      "-1,id,1 from public.profiles",
+  );
+  await db.exec(readFileSync("supabase/migrations/004_history.sql", "utf8"));
   await db.exec("set role anon");
+  await assert.rejects(history());
   await assert.rejects(rpc());
   await as(1);
   const first = await rpc();
@@ -41,6 +56,8 @@ try {
   assert.equal(first.role, "superadmin");
   await rpc("role", { id: id(2), role: "admin" });
   await as(3);
+  await assert.rejects(history());
+  await assert.rejects(db.exec("select * from orema_private.daily_scores"));
   for (const sql of [
     "select * from orema_private.checks",
     "update user_roles set role='admin'",
@@ -68,6 +85,14 @@ try {
   assert(!JSON.stringify(another).includes("47:9-21"));
   assert.equal((await rpc("check", { id: 1, done: true })).board[1].place, 1);
   await as(2);
+  assert.deepEqual(await history(2), []);
+  await assert.rejects(history(0));
+  assert(
+    (await history()).every(
+      (x) => x.place === 1 && x.points === 10 && x.name && !x.email,
+    ),
+  );
+
   assert.equal((await rpc()).people.length, 2);
   for (const r of (await rpc()).board) {
     assert.ok(r.name);
@@ -75,6 +100,7 @@ try {
   }
   await assert.rejects(rpc("role", { id: id(3), role: "admin" }));
   const task = (await rpc("create", { title: "عمل" })).tasks.at(-1);
+  await rpc("check", { id: task.id, done: true });
   await rpc("edit", { id: task.id, title: "نشاط" });
   assert.equal((await rpc("remove", { id: task.id })).tasks.length, 9);
   await as(1);
@@ -83,9 +109,23 @@ try {
     "3@test.invalid",
     "4@test.invalid",
   ]);
+  await rpc("remove", { id: 1 });
+  assert.equal((await history()).length, 4);
+  assert((await history()).every((x) => x.email && x.points === 10));
   await rpc("role", { id: id(2), role: "member" });
   await as(2);
   await assert.rejects(rpc("remove", { id: 1 }));
+  await assert.rejects(history());
+  await db.exec("reset role");
+  assert.equal(
+    (
+      await db.query(
+        "select sum(points) total from orema_private.daily_scores where day=" +
+          today,
+      )
+    ).rows[0].total,
+    10,
+  );
   console.log("Daily permissions, privacy, scoring and admin tests OK");
 } finally {
   await db.close();

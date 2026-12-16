@@ -58,6 +58,12 @@ try {
     }),
   );
   await p.route("**/rest/v1/**", (r) => {
+    if (r.request().url().endsWith("/ranking_history"))
+      return r.fulfill({
+        json: [
+          { name: "سلمى", place: 1, points: 40, email: "history@test.invalid" },
+        ],
+      });
     const { op, args } = r.request().postDataJSON();
     if (op === "check") Object.assign(state.tasks[args.id - 1], args);
     r.fulfill({ json: state });
@@ -128,6 +134,7 @@ try {
   await click("board");
   await p.waitForSelector(".panel");
   assert(!(await p.locator(".rank").innerText()).includes("أحمد"));
+  assert.equal(await p.locator("#rankDay").count(), 0);
   state.role = "admin";
   state.people = [];
   await click("tasks");
@@ -135,12 +142,21 @@ try {
   await click("board");
   await p.waitForSelector(".rank:has-text('أحمد')");
   assert(!(await p.locator(".rank").innerText()).includes("@"));
+  await p.waitForSelector("main:not([aria-busy])");
+  await click("previous");
+  await p.waitForSelector(".rank:has-text('سلمى')");
+  assert(!(await p.locator(".rank").innerText()).includes("@"));
+  await click("today");
+  await p.waitForSelector(".rank:has-text('أحمد')");
   state.role = "superadmin";
   state.people = [];
   await click("tasks");
   await p.waitForSelector("main:not([aria-busy])");
   await click("board");
   await p.waitForSelector(".rank:has-text('someone@example.org')");
+  await p.waitForSelector("main:not([aria-busy])");
+  await click("previous");
+  await p.waitForSelector(".rank:has-text('history@test.invalid')");
   await click("admin");
   await click("add");
   await p.waitForSelector("#manage");
