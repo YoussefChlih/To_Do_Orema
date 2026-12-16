@@ -119,14 +119,105 @@ export async function tafsir({ id, start, end }) {
   );
   return [...new Set(parts)].join("\n\n");
 }
-function cachedTafsir(range, uid) {
+// The client sends only a validated passage. Never send user identity or reading history.
+const muhammad38 = {
+  meaning:
+    "يدعونا الله إلى الإنفاق في سبيله. وهو غنيّ عنّا، ونحن المحتاجون إليه. ومن يبخل يحرم نفسه خيرًا كثيرًا.",
+  benefits: [
+    "أثر العطاء يعود إلى صاحبه، حتى لو لم يرَ ثمرة إنفاقه فورًا.",
+    "حين أمتنع عن البذل، قد أحفظ شيئًا من مالي وأفوّت على نفسي أجرًا أعظم.",
+  ],
+  reflections: [
+    "متى يسهل عليّ دفع المال لمصلحة عاجلة، ويصعب عليّ بذل القليل في وجه من وجوه الخير؟",
+    "كيف يتغيّر شعوري بالعطاء حين أتذكّر أنني المحتاج إلى فضل الله؟",
+  ],
+  action:
+    "اختر اليوم حاجةً تعرفها، مثل ثمن وجبة لطالب محتاج، وساهم بما تيسّر لك ولو بجزء يسير.",
+};
+const instruction = `اكتب بالعربية الفصحى السهلة لقارئ يريد أن يعيش معاني الآيات في يومه. مصدر المعنى الوحيد هو نص تفسير السعدي المرفق للنطاق المحدد. التزم بالآيات المطلوبة ولو شمل التفسير آيات مجاورة.
+meaning: خلاصة المعنى في جملة أو جملتين قصيرتين بأسلوبك، دون نسخ التفسير.
+benefits: فائدة أو فائدتان محددتان من المعنى، توضّحان ما نتعلمه ولماذا يهمنا.
+reflections: سؤال أو سؤالان بصيغة المتكلم للتأمل في موقف من الحياة، مرتبطان بخصوصية الآيات.
+action: اقترح خطوة واحدة صغيرة قابلة للتنفيذ اليوم مع مثال ملموس. لا تنسب المثال إلى المفسّر.
+لا تضف أحكامًا أو وعودًا أو أحاديث أو اقتباسات. لا تكتب مقدمة أو تحية أو عناوين أو ترقيمًا أو زخارف أو رموزًا تعبيرية. لا تكرر المعنى بين الحقول. اجعل كل نقطة في جملة قصيرة.`;
+const line = { type: "string" };
+const list = { type: "array", minItems: 1, maxItems: 2, items: line };
+const schema = {
+  type: "object",
+  properties: {
+    meaning: line,
+    benefits: list,
+    reflections: list,
+    action: line,
+  },
+  required: ["meaning", "benefits", "reflections", "action"],
+};
+function sentence(s) {
+  if (
+    typeof s !== "string" ||
+    s.length > 320 ||
+    !/[ء-ي]/.test(s) ||
+    /[<>{}#*]|https?:|\p{Extended_Pictographic}/u.test(s) ||
+    /^(إليك|بالطبع|يسعدني|بصفتي)/.test(s.trim())
+  )
+    throw Error("invalid reflection");
+  return s.trim();
+}
+function points(items) {
+  if (!Array.isArray(items) || !items.length || items.length > 2)
+    throw Error("invalid points");
+  return items.map(sentence);
+}
+export async function reflect(range) {
+  if (range.ref === "47:38-38") return muhammad38;
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) fail(503, "خدمة التدبّر غير متاحة حاليًا. يمكنك الرجوع إلى المصدر.");
+  const source = await tafsir(range);
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite";
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/" +
+      encodeURIComponent(model) +
+      ":generateContent",
+    {
+      method: "POST",
+      signal: AbortSignal.timeout(18000),
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: instruction }] },
+        contents: [
+          { role: "user", parts: [{ text: range.ref + "\n" + source }] },
+        ],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseJsonSchema: schema,
+        },
+      }),
+    },
+  );
+  if (!response.ok) throw Error("reflection service " + response.status);
+  const candidate = (await response.json()).candidates?.[0];
+  if (candidate?.finishReason !== "STOP") throw Error("incomplete reflection");
+  const result = JSON.parse(
+    candidate.content.parts
+      .filter((p) => !p.thought)
+      .map((p) => p.text)
+      .join(""),
+  );
+  return {
+    meaning: sentence(result.meaning),
+    benefits: points(result.benefits),
+    reflections: points(result.reflections),
+    action: sentence(result.action),
+  };
+}
+function cachedLessons(range, uid) {
   return cached(range.ref, async () => {
     const now = Date.now();
     for (const [id, v] of quotas) if (now > v.until) quotas.delete(id);
     if (!quotas.has(uid)) quotas.set(uid, { until: now + 60000, n: 0 });
     if (++quotas.get(uid).n > 4)
       fail(429, "محاولات كثيرة. أعد المحاولة بعد دقيقة.");
-    return { ref: range.ref, text: await tafsir(range) };
+    return { ref: range.ref, ...(await reflect(range)) };
   });
 }
 async function body(req) {
@@ -182,7 +273,7 @@ export default async function handler(req, res) {
     } catch (e) {
       fail(400, e instanceof SyntaxError ? "طلب غير صالح" : e.message);
     }
-    res.end(JSON.stringify(await cachedTafsir(range, user.id)));
+    res.end(JSON.stringify(await cachedLessons(range, user.id)));
   } catch (e) {
     res.statusCode = e.statusCode || 502;
     res.end(

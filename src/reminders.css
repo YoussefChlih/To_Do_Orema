@@ -78,9 +78,44 @@
   margin-top: 18px;
 }
 
-.reminder[data-reminder="quran"] button {
-  width: 100%;
+.reminder[data-reminder="quran"] > div {
+  flex: 1;
+  min-width: 140px;
 }
+.reminder[data-reminder="quran"] button {
+  flex: 1;
+}
+#tafsirBody h4 {
+  margin: 12px 0 3px;
+  color: var(--ink);
+  font-size: 1rem;
+}
+#tafsirBody ul {
+  padding-inline-start: 20px;
+  margin: 0;
+}
+#tafsirBody li + li {
+  margin-top: 7px;
+}
+#tafsirBody .practice {
+  background: var(--tint);
+  border-inline-start: 3px solid var(--ink);
+  border-radius: 14px;
+  padding: 12px;
+  margin: 14px 0;
+}
+#tafsirBody .practice h4 {
+  margin-top: 0;
+}
+#tafsirBody a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+#tafsirBody #answer {
+  font-size: 1rem;
+  line-height: 1.85;
+}
+
 .reminder strong {
   text-wrap: balance;
 }

@@ -1,0 +1,187 @@
+dialog:has(.personalReport) {
+  width: min(94%, 490px);
+  padding: 0 18px 16px;
+}
+dialog:has(.personalReport) > .line {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.personalReport {
+  font-size: 0.9rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.personalReport h3,
+.personalReport h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+.personalReport h4 {
+  margin: 14px 0 6px;
+}
+.personalReport small {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.personalReport p {
+  font-size: 0.85rem;
+  margin: 6px 0;
+}
+.personalReport b {
+  color: var(--ink);
+}
+.profileHeading,
+.taskOverview,
+.focusHead,
+.periodTotal,
+.reportLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.profileHeading {
+  padding: 14px 0;
+}
+.profileHeading span {
+  padding: 4px 11px;
+  background: var(--surface-secondary);
+  border-radius: 14px;
+  flex: none;
+  font-size: 0.8rem;
+}
+.profileHeading small {
+  display: block;
+  text-align: right;
+}
+.taskOverview {
+  justify-content: start;
+  background: var(--tint);
+  padding: 14px;
+  border-radius: 18px;
+  gap: 16px;
+}
+.taskOverview p {
+  margin: 0;
+}
+.dailyRing {
+  width: 76px;
+  aspect-ratio: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(var(--ink) var(--amount), var(--surface) 0);
+}
+.dailyRing bdi {
+  display: grid;
+  place-items: center;
+  width: 82%;
+  height: 82%;
+  border-radius: 50%;
+  font-size: 1.1rem;
+  font-weight: 800;
+  background: var(--surface);
+  color: var(--ink);
+}
+.profileGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 8px 0;
+}
+.profileGrid > div {
+  background: var(--surface-secondary);
+  display: grid;
+  align-content: space-between;
+  text-align: center;
+  padding: 9px 2px;
+  border-radius: 12px;
+}
+.profileGrid b {
+  font-size: 0.98rem;
+}
+.personalReport summary {
+  cursor: pointer;
+  padding: 11px 0;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 650;
+}
+.personalReport ul {
+  margin: 0 0 10px;
+  padding-inline-start: 20px;
+}
+#studyStats {
+  border-block: 1px solid var(--border);
+  margin: 16px 0;
+  padding: 14px 0;
+}
+.focusHead {
+  flex-wrap: wrap;
+}
+.focusHead div {
+  display: flex;
+  background: var(--surface-secondary);
+  border-radius: 14px;
+}
+.focusHead button {
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+.focusHead [aria-pressed="true"] {
+  color: var(--surface);
+  background: var(--ink);
+}
+.periodTotal {
+  margin-top: 10px;
+}
+.periodTotal strong {
+  font-size: 1.45rem;
+  color: var(--ink);
+}
+#studyStats svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+#studyStats text {
+  font-size: 11px;
+  text-anchor: middle;
+  fill: var(--text-primary);
+}
+.reportLine {
+  padding: 5px;
+  border-top: 1px solid var(--border);
+}
+.personalReport .noSessions {
+  background: var(--tint);
+  padding: 16px;
+  border-radius: 14px;
+}
+@media (max-width: 385px) {
+  dialog:has(.personalReport) {
+    padding-inline: 12px;
+  }
+  .profileGrid small {
+    font-size: 0.7rem;
+  }
+  .profileGrid b {
+    font-size: 0.86rem;
+  }
+  .taskOverview {
+    padding: 10px;
+    gap: 10px;
+  }
+  .dailyRing {
+    width: 64px;
+  }
+  .focusHead button {
+    padding-inline: 8px;
+  }
+}
