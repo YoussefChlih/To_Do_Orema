@@ -1275,3 +1275,57 @@ body:has(dialog[open]) {
     min-height: 54px;
   }
 }
+
+#box .response {
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+#box .reply[hidden] {
+  display: none;
+}
+#box .reply {
+  background: var(--surface-secondary);
+  border-radius: 16px;
+  padding: 1px 12px 12px;
+  margin-top: 10px;
+}
+#box .answer + .answer {
+  margin-top: 8px;
+}
+#box form textarea {
+  font-size: 16px;
+}
+[data-style="classic"] .classicIcon {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2;
+  --detail: #cb780b;
+}
+[data-style="classic"] nav .classicIcon {
+  width: 23px;
+  height: 23px;
+  stroke-width: 2.2;
+}
+[data-style="classic"] .task .tile {
+  background: #e4f3ef;
+  color: #135745;
+  border-radius: 13px;
+  box-shadow: inset 0 0 0 1px #11644910;
+}
+[data-style="classic"] .task .hue1,
+[data-style="classic"] .task .hue3 {
+  background: #fff1db;
+  color: #6a421c;
+}
+[data-style="classic"] .task .hue4 {
+  background: #e8effc;
+  color: #2b486a;
+}
+[data-style="classic"][data-theme="dark"] .task .tile {
+  background: #163c34;
+  color: #c6f0e4;
+}
+[data-style="classic"][data-theme="dark"] .classicIcon {
+  --detail: #ffbb52;
+}

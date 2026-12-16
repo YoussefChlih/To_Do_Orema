@@ -57,7 +57,7 @@ try {
           },
     }),
   );
-  let responded = false;
+  const replies = [];
   await p.route("**/rest/v1/**", (r) => {
     if (r.request().url().endsWith("/active_time"))
       return r.fulfill({
@@ -81,7 +81,11 @@ try {
       });
     if (r.request().url().endsWith("/feedback_thread")) {
       const args = r.request().postDataJSON();
-      if (args.reply) responded = true;
+      if (args.reply) {
+        assert.equal(args.mine, false);
+        assert.equal(args.target, 1);
+        replies.push({ body: args.reply, sent: new Date().toISOString() });
+      }
       return r.fulfill({
         json: [
           {
@@ -90,9 +94,11 @@ try {
             sent: new Date().toISOString(),
             body: "اقتراح",
             email: "test@example.org",
-            answer: args.mine || responded ? "شكرا لك" : null,
+            replies: args.mine
+              ? [{ body: "شكرا لك", sent: new Date().toISOString() }]
+              : replies,
             answered_at: new Date().toISOString(),
-            done: responded,
+            done: true,
           },
         ],
       });
@@ -178,7 +184,9 @@ try {
   await click("feedback");
   await p.fill("textarea", "اقتراح");
   await p.click("#feedback .primary");
-  await p.waitForSelector("dialog", { state: "hidden" });
+  await p.waitForSelector('#box:has-text("تم حفظ ملاحظتك")');
+  assert.equal(await p.locator(".response").count(), 0);
+  await click("close");
   await click("focus");
   await p.setViewportSize({ width: 375, height: 812 });
   if (process.env.VISUAL)
@@ -228,6 +236,18 @@ try {
   assert(!(await p.locator(".rank").innerText()).includes("@"));
   await click("today");
   await p.waitForSelector(".rank:has-text('أحمد')");
+  await p.waitForSelector("main:not([aria-busy])");
+  await click("admin");
+  await click("inbox");
+  await click("respond-1");
+  await p.fill(".reply textarea", "رد المشرف");
+  await p.click(".reply .primary");
+  await p.waitForSelector('.answer:has-text("رد المشرف")');
+  await click("close");
+  await click("inbox");
+  await p.waitForSelector('.answer:has-text("رد المشرف")');
+  assert(!(await p.locator("#box").innerText()).includes("@"));
+  await click("close");
   state.role = "superadmin";
   state.people = [];
   await click("tasks");
@@ -245,14 +265,35 @@ try {
   await click("close");
   await click("inbox");
   await p.waitForSelector("#box:has-text('test@example.org')");
-  await p.click("#box summary");
+  await click("respond-1");
   await p.fill(".reply textarea", "شكرا لك");
   await p.click(".reply .primary");
   await p.waitForSelector('.answer:has-text("شكرا لك")');
   await p.waitForSelector('#box:has-text("تمت المعالجة")');
   await click("close");
+  assert.equal(replies.length, 2);
   await click("add");
   await p.waitForSelector("#manage");
+  await click("close");
+  profile.user_metadata.gender = "male";
+  await p.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith("orema-") && k.includes("."));
+    const session = JSON.parse(localStorage.getItem(key));
+    session.user.user_metadata.gender = "male";
+    localStorage.setItem(key, JSON.stringify(session));
+  });
+  state.role = "member";
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.reload();
+  await p.waitForSelector(".task");
+  assert.equal(await p.locator("html").getAttribute("data-style"), "classic");
+  await click("tasks");
+  if ((await p.locator("html").getAttribute("data-theme")) === "dark")
+    await click("theme");
+  await p.waitForSelector("main:not([aria-busy])");
+  assert.equal(await p.locator(".task .classicIcon").count(), 9);
+  await p.evaluate(() => document.fonts.ready);
+  await shot("mensTasks");
   assert.deepEqual(errors, []);
   console.log("Mobile and desktop smoke passed");
 } finally {

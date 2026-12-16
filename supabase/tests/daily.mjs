@@ -161,7 +161,35 @@ try {
   await rpc("edit", { id: task.id, title: "نشاط" });
   assert.equal((await rpc("remove", { id: task.id })).tasks.length, 9);
   await as(1);
-  await assert.rejects(thread(false, 1, "other"));
+
+  await db.exec("reset role");
+  await db.exec(
+    readFileSync("supabase/migrations/008_feedback_history.sql", "utf8"),
+  );
+  await as(1);
+  assert.deepEqual(
+    (await thread(false))[1].replies.map((x) => x.body),
+    ["reply"],
+  );
+  await thread(false, 1, "other");
+  await as(2);
+  await thread(false, 1, "admin followup");
+  await assert.rejects(thread(false, 1, "  "));
+  await assert.rejects(thread(false, 1, "x".repeat(1501)));
+  await as(3);
+  const saved = await thread(true);
+  assert.equal(saved.length, 1);
+  assert.deepEqual(
+    saved[0].replies.map((r) => r.body),
+    ["reply", "other", "admin followup"],
+  );
+  await assert.rejects(thread(false, 1, "no"));
+  await assert.rejects(thread(true, 2, "no"));
+  await assert.rejects(db.exec("select * from orema_private.feedback"));
+  await as(4);
+  assert.equal((await thread(true))[0].replies.length, 0);
+  await as(1);
+
   const users = await stats();
   assert.equal(users.length, 3);
   assert.equal(users[0].gender, "female");

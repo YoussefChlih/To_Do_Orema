@@ -1,3 +1,4 @@
+import { classicIcon } from "./src/classic-icons.js";
 import { observeActivity, duration } from "./src/activity.js";
 import { timerView, mountTimer, bindTimer } from "./src/pomodoro.js";
 import "@fontsource-variable/vazirmatn";
@@ -96,7 +97,7 @@ const paint = () =>
   });
 const num = (n) => Number(n).toLocaleString("ar-EG-u-nu-latn");
 const btn = (act, text, ico = "", cl = "") =>
-  `<button type="button" class="${cl}" data-act="${act}" aria-label="${text}">${ico ? icon(ico) : ""}${cl.includes("round") ? "" : text}</button>`;
+  `<button type="button" class="${cl}" data-act="${act}" aria-label="${text}">${ico ? (root.dataset.style === "classic" && ["tasks", "focus", "board", "admin"].includes(act) ? classicIcon(act) : icon(ico)) : ""}${cl.includes("round") ? "" : text}</button>`;
 let data,
   page = "tasks",
   busy = false,
@@ -334,7 +335,7 @@ function row(t) {
   const ico = t.reading ? "book-open" : icons[t.id - 1] || "star";
   return `<div class="row ${t.done ? "done" : ""}">
  <button class="task" data-act="task-${t.id}" role="checkbox" aria-checked="${t.done}">
- <span class="tile hue${t.id % 5}">${icon(ico)}</span>
+ <span class="tile hue${t.id % 5}">${root.dataset.style === "classic" ? classicIcon(t.reading ? "الورد اليومي" : t.title.trim()) : icon(ico)}</span>
  <span>${esc(t.title)}${t.ref ? `<small>${esc(chapters[parsePassage(t.ref).id - 1][0])} · <bdi>${t.ref.split(":")[1]}</bdi></small>` : ""}</span>
  ${t.reading && !t.done ? '<small class="tag">السورة والآيات</small>' : ""}
  <span class="circle">${t.done ? icon("check") : ""}</span></button>
@@ -449,14 +450,28 @@ function stamp(date) {
   });
 }
 function feedbackCard(m) {
-  const answer = m.answer
-    ? `<div class="answer"><strong>ردّ الإدارة</strong><small>${stamp(m.answered_at)}</small><p>${esc(m.answer)}</p></div>`
+  const replies =
+    m.replies ?? (m.answer ? [{ body: m.answer, sent: m.answered_at }] : []);
+  const answers = replies
+    .map(
+      (r) =>
+        `<div class="answer"><strong>ردّ الإدارة</strong><small>${stamp(r.sent)}</small><p>${esc(r.body)}</p></div>`,
+    )
+    .join("");
+  const canReply = staff() && !personal && !m.own;
+  const form = canReply
+    ? `<form class="reply" data-id="${m.id}" hidden>
+ <label>ردّ الإدارة<textarea rows="3" name="reply" maxlength="1500" required placeholder="اكتب رسالتك هنا…"></textarea></label>
+ <small>سيصل الرد إلى صاحب الملاحظة باسم الإدارة.</small>
+ <button class="primary wide">إرسال الرد</button><div role="alert" class="error"></div></form>`
     : "";
-  const form =
-    !personal && !m.own && !m.answer
-      ? `<details><summary>الرد على الملاحظة</summary><form class="reply" data-id="${m.id}"><label>ردّ الإدارة<textarea rows="3" name="reply" maxlength="1500" required></textarea></label><small>يظهر الرد لصاحب الملاحظة باسم الإدارة، ولا يمكن تعديله بعد الإرسال.</small><button class="primary wide">إرسال الرد</button><div role="alert" class="error"></div></form></details>`
-      : "";
-  return `<article><strong>${personal ? "ملاحظتي" : esc(m.name)}</strong><small>${stamp(m.sent)}</small>${owner() && !personal && m.email ? '<small dir="ltr">' + esc(m.email) + "</small>" : ""}<p>${esc(m.body)}</p>${answer}${form}${m.done ? "<small>تمت المعالجة</small>" : personal ? "<small>قيد المراجعة</small>" : btn("resolve-" + m.id, "تحديد كمعالَجة", "check", "link")}</article>`;
+  return `<article data-thread="${m.id}"><strong>${personal ? "ملاحظتي" : esc(m.name)}</strong><small>${stamp(m.sent)}</small>
+ ${owner() && !personal && m.email ? '<small dir="ltr">' + esc(m.email) + "</small>" : ""}
+ <p>${esc(m.body)}</p>${answers}
+ ${m.done ? "<small>تمت المعالجة</small>" : personal ? "<small>قيد المراجعة</small>" : ""}
+ ${canReply ? btn("respond-" + m.id, replies.length ? "إضافة ردّ آخر" : "ردّ برسالة", "message-square", "wide response") : ""}
+ ${form}
+ ${!personal && !m.done ? btn("resolve-" + m.id, "تحديد كمعالَجة", "check", "link") : ""}</article>`;
 }
 async function inbox(before = null, mine = false, resolve = null) {
   if (!mine && !staff()) return;
@@ -641,6 +656,13 @@ document.addEventListener("click", async (e) => {
     return tools();
   }
   if (a === "feedback" && !owner()) return sendFeedback();
+  if (a === "respond" && staff() && !personal) {
+    const form = button.closest("article").querySelector(".reply");
+    form.hidden = !form.hidden;
+    button.setAttribute("aria-expanded", String(!form.hidden));
+    if (!form.hidden) form.querySelector("textarea").focus();
+    return;
+  }
   if (a === "mine") return inbox(null, true);
   if (a === "activity") return activityReport();
   if (a === "inbox") return inbox();
@@ -767,12 +789,15 @@ document.addEventListener("submit", async (e) => {
         );
         if (f.isConnected && modal.open) {
           await inbox(cursor);
+          modal
+            .querySelector('[data-thread="' + id + '"] .answer:last-of-type')
+            ?.scrollIntoView({ block: "nearest" });
           toast("تم إرسال الرد");
         }
       } catch (e) {
         err.textContent =
           e.message === "reply_unavailable"
-            ? "سبق الرد أو تعذّر إرسال الرد. حدّث الصندوق."
+            ? "هذه الملاحظة غير متاحة للرد. حدّث الصندوق."
             : "تعذّر الإرسال. أعد المحاولة.";
       }
       return;
@@ -782,8 +807,15 @@ document.addEventListener("submit", async (e) => {
       if (!values.body.trim()) return (error.textContent = "اكتب ملاحظتك أولًا");
       try {
         await unwrap(db.rpc("feedback_box", { message: values.body.trim() }));
-        if (f.isConnected && modal.open) modal.close();
-        toast("وصلت ملاحظتك إلى الإدارة، شكرًا لك!");
+        if (f.isConnected && modal.open) {
+          await inbox(null, true);
+          const box = $("#box");
+          if (box)
+            box.insertAdjacentHTML(
+              "afterbegin",
+              '<strong role="status">تم حفظ ملاحظتك وإرسالها.</strong>',
+            );
+        }
       } catch (e) {
         error.textContent =
           e.message === "slow_down"
