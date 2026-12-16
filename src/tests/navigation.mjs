@@ -12,13 +12,26 @@ try {
     errors.push(e.message);
     console.log(e.message);
   });
-  const profile = { id: "test" };
+  const profile = {
+    id: "test",
+    email: "user@example.org",
+    user_metadata: { name: "سلمى", gender: "female" },
+  };
   const state = {
     role: "member",
     day: new Date().toLocaleDateString("sv-SE", {
       timeZone: "Africa/Casablanca",
     }),
-    board: [],
+    board: [
+      {
+        mine: false,
+        place: 1,
+        alias: 2,
+        points: 10,
+        name: "أحمد",
+        email: "someone@example.org",
+      },
+    ],
     tasks: [
       "صلاة الفجر جماعة",
       "الورد اليومي",
@@ -63,14 +76,21 @@ try {
   };
   await click("signup");
   await p.fill("[name=name]", "تجربة");
-  await click("flower");
+  assert.equal(await p.locator("[name=gender]:checked").count(), 0);
+  await p.check("[value=male]");
+  assert.equal(await p.locator("html").getAttribute("data-style"), "classic");
+  await p.check("[value=female]");
   assert.equal(await p.inputValue("[name=name]"), "تجربة");
-  await click("classic");
-  await click("login");
+  const signup = p.waitForRequest((r) => r.url().includes("/auth/v1/signup"));
   await p.fill("[name=email]", "user@example.org");
   await p.fill("[name=password]", "password");
   await shot("login");
   await p.click("button.primary");
+  assert.equal((await signup).postDataJSON().data.gender, "female");
+  await p.waitForSelector(".task");
+  await p.reload();
+  await p.waitForSelector(".task");
+  assert.equal(await p.locator("[name=gender]").count(), 0);
   await click("task-1");
   await p.waitForSelector(".done");
   assert.equal(await p.locator("[data-act=admin]").count(), 0);
@@ -88,8 +108,12 @@ try {
   assert.equal(state.tasks[1].ref, "47:9-21");
   await click("close");
   await p.setViewportSize({ width: 320, height: 660 });
-  await click("settings");
-  await click("flower");
+  assert.equal(await p.locator("html").getAttribute("data-style"), "flower");
+  assert(!/[٠-٩]/.test(await p.locator("main").innerText()));
+  await click("profile");
+  assert((await p.locator("dialog").innerText()).includes(profile.email));
+  assert.equal(await p.locator("[name=gender]").count(), 0);
+  await click("close");
   await click("theme");
   await shot("flower");
   for (const width of [320, 375, 768, 1024, 1400]) {
@@ -103,9 +127,20 @@ try {
   await shot("wide");
   await click("board");
   await p.waitForSelector(".panel");
+  assert(!(await p.locator(".rank").innerText()).includes("أحمد"));
+  state.role = "admin";
+  state.people = [];
+  await click("tasks");
+  await p.waitForSelector("[data-act=admin]");
+  await click("board");
+  await p.waitForSelector(".rank:has-text('أحمد')");
+  assert(!(await p.locator(".rank").innerText()).includes("@"));
   state.role = "superadmin";
   state.people = [];
   await click("tasks");
+  await p.waitForSelector("main:not([aria-busy])");
+  await click("board");
+  await p.waitForSelector(".rank:has-text('someone@example.org')");
   await click("admin");
   await click("add");
   await p.waitForSelector("#manage");

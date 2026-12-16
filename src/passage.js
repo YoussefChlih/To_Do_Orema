@@ -71,19 +71,19 @@ export function suggest(input) {
 }
 export function parsePassage(input) {
   const m = clean(input).match(/^(.+?)(?:\s*:\s*|\s+)(\d+)(?:\s*-\s*(\d+))?$/);
-  if (!m) throw Error("اكتب اسم السورة أو رقمها ثم الآيات، مثل محمد ٩-٢١");
+  if (!m) throw Error("اكتب اسم السورة أو رقمها ثم الآيات، مثل محمد 9-21");
   const id = /^\d+$/.test(m[1])
     ? Number(m[1])
     : names.findIndex((list) => list.includes(key(m[1]))) + 1;
   if (key(m[1]) === key("L’ouverture"))
-    throw Error("حدّد السورة برقمها: الفاتحة ١ أو الشرح ٩٤");
+    throw Error("حدّد السورة برقمها: الفاتحة 1 أو الشرح 94");
   const chapter = chapters[id - 1];
-  if (!chapter) throw Error("اختر سورة من القائمة أو اكتب رقمًا من ١ إلى ١١٤");
+  if (!chapter) throw Error("اختر سورة من القائمة أو اكتب رقمًا من 1 إلى 114");
   const start = Number(m[2]),
     end = Number(m[3] ?? m[2]);
   if (start < 1 || end < start || end > chapter[3])
     throw Error(
-      "اختر الآيات بالترتيب من ١ إلى " + chapter[3] + " لسورة " + chapter[0],
+      "اختر الآيات بالترتيب من 1 إلى " + chapter[3] + " لسورة " + chapter[0],
     );
   return { id, start, end, ref: id + ":" + start + "-" + end };
 }

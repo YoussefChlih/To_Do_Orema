@@ -12,7 +12,7 @@ import {
   Stars,
   MoonStar,
   ListChecks,
-  Settings2,
+  CircleUserRound,
   Trophy,
   ShieldCheck,
   Check,
@@ -68,7 +68,7 @@ const paint = () =>
       Stars,
       MoonStar,
       ListChecks,
-      Settings2,
+      CircleUserRound,
       Trophy,
       ShieldCheck,
       Check,
@@ -88,7 +88,7 @@ const paint = () =>
       RefreshCw,
     },
   });
-const num = (n) => Number(n).toLocaleString("ar-EG");
+const num = (n) => Number(n).toLocaleString("ar-EG-u-nu-latn");
 const btn = (act, text, ico = "", cl = "") =>
   `<button type="button" class="${cl}" data-act="${act}" aria-label="${text}">${ico ? icon(ico) : ""}${cl.includes("round") ? "" : text}</button>`;
 let data,
@@ -108,9 +108,13 @@ function toast(text) {
   clearTimeout(notice);
   notice = setTimeout(() => (el.textContent = ""), 4500);
 }
+let user, choice;
+const digits = (value) =>
+  String(value).replace(/[٠-٩۰-۹]/g, (c) => c.charCodeAt(0) % 16);
 function tools() {
   root.dataset.theme = localStorage.theme || "light";
-  root.dataset.style = localStorage.styleChoice || "classic";
+  root.dataset.style =
+    (user?.user_metadata?.gender || choice) === "female" ? "flower" : "classic";
   const dark = root.dataset.theme === "dark";
   $("#tools").innerHTML =
     btn(
@@ -118,7 +122,10 @@ function tools() {
       dark ? "الوضع النهاري" : "الوضع الليلي",
       dark ? "sun" : "moon",
       "round",
-    ) + btn("settings", "الإعدادات", "settings-2", "round");
+    ) +
+    (account
+      ? btn("profile", "ملفي الشخصي", "circle-user-round", "round")
+      : "");
   paint();
 }
 function open(title, content) {
@@ -128,23 +135,77 @@ function open(title, content) {
   modal.querySelector("input")?.focus();
 }
 function stylePicker() {
-  const flower = root.dataset.style === "flower";
   return (
-    '<div class="styles">' +
-    btn("classic", "للشباب", "mountain", !flower ? "picked" : "") +
-    btn("flower", "للفتيات", "flower-2", flower ? "picked" : "") +
-    "</div>"
+    '<fieldset class="gender"><legend>الجنس</legend><div class="styles">' +
+    [
+      ["male", "رجل", "mountain"],
+      ["female", "امرأة", "flower-2"],
+    ]
+      .map(
+        ([key, title, i]) =>
+          '<label><input required type="radio" name="gender" value="' +
+          key +
+          '">' +
+          icon(i) +
+          title +
+          "</label>",
+      )
+      .join("") +
+    "</div></fieldset>"
   );
 }
-function settings() {
+document.addEventListener("change", (e) => {
+  if (e.target.name !== "gender") return;
+  choice = e.target.value;
+  tools();
+  const title = $(".login .scene h1");
+  if (title) title.textContent = choice === "female" ? "أهلًا بكِ" : "أهلًا بك";
+});
+function profile() {
+  const rank = data?.board.find((r) => r.mine);
+  const name =
+    data?.name ||
+    user.user_metadata?.name ||
+    user.user_metadata?.full_name ||
+    "عضو";
+  const role = owner() ? "المشرف العام" : staff() ? "مشرف" : "عضو";
+  const completed = data?.tasks.filter((t) => t.done).length || 0;
   open(
-    "المظهر والحساب",
-    `<p>اختر الطابع الذي تفضّله على هذا الجهاز</p>${stylePicker()}
- ${account ? "<hr>" + btn("out", "تسجيل الخروج", "log-out", "wide") : ""}`,
+    "ملفي الشخصي",
+    '<div class="identity"><span class="tile">' +
+      icon("circle-user-round") +
+      "</span><h3>" +
+      esc(name) +
+      '</h3><small dir="ltr">' +
+      esc(user.email) +
+      "</small><strong>" +
+      role +
+      "</strong></div>" +
+      (data
+        ? '<div class="summary"><div>المهام<b>' +
+          completed +
+          " / " +
+          data.tasks.length +
+          "</b></div><div>النقاط<b>" +
+          completed * 10 +
+          "</b></div><div>الترتيب<b>" +
+          (rank?.place || "—") +
+          "</b></div></div>"
+        : "") +
+      btn("out", "تسجيل الخروج", "log-out", "wide"),
   );
+}
+function completeProfile() {
+  main.innerHTML =
+    '<form id="complete" class="card panel"><h2>إكمال الملف الشخصي</h2><p>اختر مرة واحدة لتخصيص مظهر حسابك.</p>' +
+    stylePicker() +
+    '<button class="wide primary">متابعة إلى مهامي</button><div role="alert" class="error"></div></form>';
+  paint();
 }
 function auth(next = "login") {
   mode = next;
+  choice = null;
+  tools();
   nav.innerHTML = "";
   const signup = mode === "signup",
     reset = mode === "reset",
@@ -189,7 +250,7 @@ function quote() {
     (hadith === false
       ? btn("retry", "إعادة تحميل الحديث", "refresh-cw", "link")
       : hadith
-        ? `<p>${esc(hadith.text)}</p><small>الأربعون النووية · الحديث ${num(hadith.number)}</small>`
+        ? `<p>${esc(digits(hadith.text))}</p><small>الأربعون النووية · الحديث ${num(hadith.number)}</small>`
         : "<p>جارٍ التحميل…</p>");
   paint();
 }
@@ -271,29 +332,32 @@ function row(t) {
 function tasks() {
   const total = data.tasks.length,
     n = data.tasks.filter((t) => t.done).length;
-  const date = new Date(data.day + "T12:00:00Z").toLocaleDateString("ar-EG", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "Africa/Casablanca",
-  });
+  const date = new Date(data.day + "T12:00:00Z").toLocaleDateString(
+    "ar-EG-u-nu-latn",
+    {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      timeZone: "Africa/Casablanca",
+    },
+  );
   return `<div class="dashboard">
  <section class="scene"><span>${icon("calendar-days")}${date}</span><h1>${num(n * 10)} <small>نقطة اليوم</small></h1>
  <div class="track"><div style="width:${total ? (n / total) * 100 : 0}%"></div></div>
  <p>${n === total && n ? "اكتملت مهام اليوم، أحسنت!" : `${num(n)} من ${num(total)} مهام مكتملة`}</p></section>
- <section class="list"><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} ١٠ نقاط لكل مهمة</small></div>
+ <section class="list"><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
  <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
  <aside id="quote" class="card"></aside></div>`;
 }
 function board() {
-  return `<section class="panel"><h1>ترتيب اليوم</h1><p>${icon("lock-keyhole")} تظهر النقاط فقط بأسماء مستعارة. يتجدّد الترتيب عند منتصف الليل بتوقيت المغرب.</p>
+  return `<section class="panel"><h1>ترتيب اليوم</h1><p>${icon("lock-keyhole")} ${owner() ? "تظهر لك الأسماء والبريد الإلكتروني." : staff() ? "تظهر لك أسماء المشاركين." : "تظهر النقاط فقط بأسماء مستعارة."} يتجدّد الترتيب عند منتصف الليل بتوقيت المغرب.</p>
  <div class="card rows">${
    data.board
      .map(
        (
          r,
        ) => `<div class="line rank ${r.mine ? "mine" : ""}"><span class="badge b${r.place}">${r.place <= 3 ? icon("medal") : ""}${num(r.place)}</span>
- <b>${r.mine ? "أنت" : "مشارك " + num(r.alias)}</b><strong>${num(r.points)} نقطة</strong></div>`,
+ <b>${staff() && r.name ? esc(r.name) + (r.mine ? " (أنت)" : "") : r.mine ? "أنت" : "مشارك " + num(r.alias)}${owner() && r.email ? '<small dir="ltr">' + esc(r.email) + "</small>" : ""}</b><strong>${num(r.points)} نقطة</strong></div>`,
      )
      .join("") || "<p>لم يسجّل أحد نقاطًا بعد.</p>"
  }</div></section>`;
@@ -336,9 +400,9 @@ function reading(task) {
   open(
     "ماذا قرأت اليوم؟",
     `<form id="reading" data-id="${task.id}">
- <label>السورة والآيات<input id="passage" dir="auto" name="passage" required maxlength="100" autocomplete="off" value="${esc(task.ref)}" placeholder="محمد ٩-٢١"></label>
+ <label>السورة والآيات<input id="passage" dir="auto" name="passage" required maxlength="100" autocomplete="off" value="${esc(task.ref)}" placeholder="محمد 9-21"></label>
  <div id="suggest" aria-live="polite"></div>
- <p>مثال: سورة محمد ٩-٢١ أو <bdi>47:9-21</bdi></p>
+ <p>مثال: سورة محمد 9-21 أو <bdi>47:9-21</bdi></p>
  <button class="wide primary">حفظ الورد وعرض العبر</button></form>`,
   );
   $("#passage").oninput = () => {
@@ -370,7 +434,7 @@ async function lessons(t) {
   );
   const el = $("#answer");
   try {
-    el.textContent = (await api(t.ref)).text
+    el.textContent = digits((await api(t.ref)).text)
       .replaceAll("**", "")
       .replace(/^#+ /gm, "");
   } catch (e) {
@@ -395,14 +459,7 @@ document.addEventListener("click", async (e) => {
     localStorage.theme = root.dataset.theme === "dark" ? "light" : "dark";
     return tools();
   }
-  if (a === "settings") return settings();
-  if (["classic", "flower"].includes(a)) {
-    localStorage.styleChoice = a;
-    tools();
-    if (!account && mode === "signup") $(".styles").outerHTML = stylePicker();
-    paint();
-    return modal.close();
-  }
+  if (a === "profile") return profile();
   if (a === "out") {
     modal.close();
     try {
@@ -469,6 +526,9 @@ document.addEventListener("click", async (e) => {
         "<br>" +
         esc(p.email) +
         "</p>" +
+        (p.role === "admin"
+          ? ""
+          : "<p>تحقّق من هوية صاحب الحساب قبل منحه الإشراف، فقد يكون البريد غير موثّق.</p>") +
         btn("confirm-" + id, "تأكيد", "", "primary wide"),
     );
   }
@@ -493,13 +553,22 @@ document.addEventListener("submit", async (e) => {
   if (submit.disabled) return;
   submit.disabled = true;
   try {
-    if (f.id === "auth") {
+    if (f.id === "complete") {
+      const result = await unwrap(
+        db.auth.updateUser({ data: { gender: values.gender } }),
+      );
+      user = result.user;
+      tools();
+      await sync();
+    } else if (f.id === "auth") {
       if (mode === "reset") {
         await sendPasswordReset(values.email);
         auth();
         toast("تحقّق من بريدك لتغيير كلمة المرور");
       } else if (mode === "change") {
         await updatePassword(values.password);
+        if (!["male", "female"].includes(user.user_metadata?.gender))
+          return completeProfile();
         await sync();
       } else if (mode === "signup") {
         if (!values.name.trim())
@@ -523,7 +592,7 @@ document.addEventListener("submit", async (e) => {
       modal.close();
   } catch (err) {
     const target =
-      f.id === "auth"
+      f.id !== "reading" && f.id !== "manage"
         ? f.querySelector(".error")
         : modal.querySelector(".error");
     if (target)
@@ -545,6 +614,8 @@ checkGoogleProvider().then((enabled) => {
   if (enabled) $(".google")?.classList.remove("hidden");
 });
 db.auth.onAuthStateChange((evt, session) => {
+  user = session?.user;
+  choice = null;
   if (evt === "PASSWORD_RECOVERY") {
     epoch++;
     account = session.user.id;
@@ -558,7 +629,10 @@ db.auth.onAuthStateChange((evt, session) => {
   page = "tasks";
   hadith = null;
   modal.close();
+  tools();
   if (!account) return auth();
+  if (!["male", "female"].includes(user.user_metadata?.gender))
+    return completeProfile();
   main.textContent = "جارٍ تحميل مهامك…";
   const ver = epoch;
   setTimeout(() => {

@@ -30,6 +30,8 @@ try {
       i === 1 ? ownerEmail : i + "@test.invalid",
     ]);
   await db.exec(migration);
+  await db.exec(readFileSync("supabase/migrations/003_ranking.sql", "utf8"));
+
   await db.exec("set role anon");
   await assert.rejects(rpc());
   await as(1);
@@ -61,16 +63,26 @@ try {
   await as(4);
   const another = await rpc();
   assert.equal(another.people, null);
+  assert.equal(another.board[0].name, undefined);
+  assert.equal(another.board[0].email, undefined);
   assert(!JSON.stringify(another).includes("47:9-21"));
   assert.equal((await rpc("check", { id: 1, done: true })).board[1].place, 1);
   await as(2);
   assert.equal((await rpc()).people.length, 2);
+  for (const r of (await rpc()).board) {
+    assert.ok(r.name);
+    assert.equal(r.email, undefined);
+  }
   await assert.rejects(rpc("role", { id: id(3), role: "admin" }));
   const task = (await rpc("create", { title: "عمل" })).tasks.at(-1);
   await rpc("edit", { id: task.id, title: "نشاط" });
   assert.equal((await rpc("remove", { id: task.id })).tasks.length, 9);
   await as(1);
   assert.equal((await rpc()).people.length, 3);
+  assert.deepEqual((await rpc()).board.map((r) => r.email).sort(), [
+    "3@test.invalid",
+    "4@test.invalid",
+  ]);
   await rpc("role", { id: id(2), role: "member" });
   await as(2);
   await assert.rejects(rpc("remove", { id: 1 }));
