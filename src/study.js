@@ -63,13 +63,18 @@ async function flush() {
     if (id === account) waiting = false;
   }
 }
+export function leaveRoom() {
+  if (!account) return;
+  version++;
+  call("leave").catch(() => {});
+}
 export async function refresh() {
   if (!account) return;
   flush();
   const el = $("classroom"),
     v = ++version;
   const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-  if (document.hidden && !remaining && !el) return;
+  if (document.hidden && !remaining) return leaveRoom();
   try {
     const room = el && !document.hidden;
     const [people, art] = await Promise.all([
@@ -87,23 +92,22 @@ export async function refresh() {
 }
 setInterval(() => {
   if (!document.hidden || until > Date.now()) refresh();
-}, 20000);
+}, 15000);
 document.addEventListener("visibilitychange", refresh);
 window.addEventListener("online", refresh);
 export function roomView() {
   return '<section id="classroom" class="card panel">جارٍ تحميل القاعة…</section>';
 }
 function draw(el, people, art) {
-  const { scene, capacity } = art;
+  const { seat, capacity } = art;
   const pink = document.documentElement.dataset.style === "flower";
   if (offset >= people.length) offset = 0;
   const rows = people.slice(offset, offset + capacity);
   const signature = JSON.stringify([offset, people, pink]);
   if (el.dataset.view === signature) return;
-  const markup = `<div class="roomHead"><strong>قاعة الدراسة</strong><small><bdi dir="ltr">${rows.length} / ${capacity}</bdi> مقعدًا</small><small>${people.length} متصل · ${people.filter((p) => p.focusing).length} في تركيز</small></div>
-<div class="roomFrame"><div class="diorama">${scene(rows, pink)}</div><button aria-pressed="${el.classList.contains("zoomed")}" aria-label="تكبير أو تصغير القاعة" class="zoomRoom">⛶</button></div>
-${people.length > capacity ? `<div class="roomHead"><button data-step="-${capacity}" ${offset ? "" : "disabled"}>السابقة</button>قاعة ${offset / capacity + 1} من ${Math.ceil(people.length / capacity)}<button data-step="${capacity}" ${offset + capacity >= people.length ? "disabled" : ""}>التالية</button></div>` : ""}
-<div class="roster">${rows.map((p) => `<div class="${p.focusing ? "studying" : ""}"><bdi></bdi><small>${p.focusing ? "في تركيز" : "متصل"}</small></div>`).join("") || "لا أحد في القاعة حاليًا"}</div>`;
+  const markup = `<div class="roomHead"><strong>قاعة الدراسة</strong><small>${people.length} متصل · ${people.filter((p) => p.focusing).length} في تركيز</small></div>
+  <div class="roomFrame roster">${rows.map((p, i) => '<div class="' + (p.focusing ? "studying" : "") + '">' + seat(p, offset + i) + "<bdi></bdi><small>" + (p.focusing ? "في تركيز" : "متصل") + "</small></div>").join("") || "<p>لا أحد في القاعة حاليًا</p>"}</div>
+  ${people.length > capacity ? '<div class="roomHead"><button data-step="-6" ' + (offset ? "" : "disabled") + '>السابق</button><bdi dir="ltr">' + (offset / capacity + 1) + " / " + Math.ceil(people.length / capacity) + '</bdi><button data-step="6" ' + (offset + capacity >= people.length ? "disabled" : "") + ">التالي</button></div>" : ""}`;
   el.dataset.view = signature;
   el.innerHTML = markup;
   el.querySelectorAll(".roster bdi").forEach(
@@ -115,8 +119,7 @@ ${people.length > capacity ? `<div class="roomHead"><button data-step="-${capaci
     if (b.dataset.step) {
       offset += Number(b.dataset.step);
       draw(el, people, art);
-    } else
-      b.setAttribute("aria-pressed", String(el.classList.toggle("zoomed")));
+    }
   };
 }
 const fmt = (n) =>

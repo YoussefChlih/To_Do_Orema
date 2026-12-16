@@ -339,6 +339,63 @@ try {
   await as(4);
   assert(!JSON.stringify(await thread(true)).includes("new answer"));
 
+  await db.exec("reset role");
+  const clockMigration = readFileSync(
+    "supabase/migrations/012_clock_room.sql",
+    "utf8",
+  );
+  await db.exec(clockMigration);
+  await db.exec(clockMigration);
+  for (const date of ["2026-02-22", "2026-12-16"]) {
+    const result = await db.query(
+      "select orema_private.score_day(($1::date + t) at time zone 'Africa/Casablanca')::text as day from (values(time '00:00'),(time '00:59:59'),(time '01:00')) v(t)",
+      [date],
+    );
+    assert.deepEqual(
+      result.rows.map((x) => x.day),
+      [
+        date.slice(0, 8) + (Number(date.slice(-2)) - 1),
+        date.slice(0, 8) + (Number(date.slice(-2)) - 1),
+        date,
+      ],
+    );
+  }
+  await as(4);
+  assert.equal((await study(4))[0].avatar, "female");
+  await study(4, "leave");
+  await as(3);
+  assert(!(await study(3)).some((r) => r.avatar === "female"));
+  await db.exec(
+    "reset role;update orema_private.study_presence set seen=now()-interval '36 seconds'",
+  );
+  await as(2);
+  assert.equal((await study(2)).length, 1);
+  // Advance only the isolated database clock. Production keeps the real time.
+  const simulate = async (time) => {
+    await db.exec(
+      "reset role;create or replace function orema_private.score_day(at_time timestamptz) returns date language sql stable strict set search_path='' as $body$select (timestamp '2030-01-02 " +
+        time +
+        "' - interval '1 hour')::date$body$",
+    );
+  };
+  await simulate("00:59:59");
+  await as(3);
+  day = (await rpc()).day;
+  assert.equal(day, "2030-01-01");
+  const activeTask = (await rpc()).tasks.find((t) => !t.reading);
+  await rpc("check", { id: activeTask.id, done: true });
+  const points = (await totals()).total;
+  await simulate("01:00");
+  await as(3);
+  assert.equal((await rpc()).day, "2030-01-02");
+  assert((await rpc()).tasks.every((t) => !t.done));
+  assert.equal((await totals()).total, points);
+  await as(1);
+  assert.equal(
+    (await db.query("select public.ranking_history('2030-01-01') x")).rows[0]
+      .x[0].points,
+    10,
+  );
   console.log("Daily permissions, privacy, scoring and admin tests OK");
 } finally {
   await db.close();

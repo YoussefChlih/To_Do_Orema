@@ -4,8 +4,7 @@
   padding: 14px;
   width: 100%;
 }
-.roomHead,
-.roster > div {
+.roomHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -16,47 +15,43 @@
   margin: 6px 0 12px;
   color: var(--ink);
 }
-.roomFrame {
-  position: relative;
-}
-.diorama {
-  position: relative;
-  overflow: auto;
-  border-radius: 18px;
-  direction: ltr;
-}
-.diorama svg,
 #studyStats svg {
   height: auto;
   max-width: none;
   display: block;
   width: 100%;
 }
-#classroom.zoomed .diorama svg {
-  width: 160%;
-}
-#classroom .zoomRoom {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  font-size: 24px;
-  background: #ffffffdf;
-  color: #222;
-  width: 44px;
-  padding: 0;
-}
 .roster {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
-  margin: 12px 0;
 }
 .roster > div {
-  font-size: 14px;
-  padding: 7px 10px;
-  border-radius: 13px;
+  display: grid;
+  justify-items: center;
+  flex: 0 0 calc(33.33% - 5px);
+  min-width: 0;
+  max-width: 105px;
+  border-radius: 16px;
   background: var(--tint);
-  overflow-wrap: anywhere;
+  padding: 3px 2px 6px;
+  font-size: 13px;
+}
+.roster svg {
+  width: 100%;
+  max-width: 80px;
+  height: auto;
+}
+.roster bdi {
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 700;
+}
+.roster small {
+  font-size: 11px;
 }
 .roster small:before {
   content: "";
@@ -173,10 +168,4 @@
   line-height: 2;
   font-size: 1.12rem;
   white-space: pre-line;
-}
-
-.roster {
-  max-height: 18rem;
-  overflow-y: auto;
-  scrollbar-width: thin;
 }

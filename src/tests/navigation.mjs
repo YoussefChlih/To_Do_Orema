@@ -1,3 +1,4 @@
+import { scoreDay } from "../score-day.js";
 import { readdirSync, readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
@@ -50,9 +51,7 @@ try {
   };
   const state = {
     role: "member",
-    day: new Date().toLocaleDateString("sv-SE", {
-      timeZone: "Africa/Casablanca",
-    }),
+    day: scoreDay(),
     board: [
       {
         mine: false,
@@ -116,6 +115,7 @@ try {
                 .map((name, i) => ({
                   name,
                   mine: i === 0,
+                  avatar: i % 2 ? "male" : "female",
                   focusing: i % 3 !== 0,
                 }))
             : action === "stats"
@@ -367,20 +367,17 @@ try {
     await p.waitForSelector("#toast", { state: "hidden" });
   await p.waitForSelector(".roster");
   assert.equal(await p.locator(".roster bdi").first().innerText(), "أنت");
-  assert.equal(await p.locator(".studying").count(), 6);
-  assert.equal(await p.locator("[data-seat]").count(), 45);
+  assert.equal(await p.locator(".studying").count(), 4);
+  assert.equal(await p.locator("[data-seat]").count(), 6);
+  assert.equal(await p.locator("[data-seat=female]").count(), 3);
+  assert.equal(await p.locator("[data-seat=male]").count(), 3);
   await p.click(".jumpRoom");
-  assert((await p.locator(".diorama svg").boundingBox()).height > 230);
   if (process.env.VISUAL)
-    await p.locator(".roomFrame").screenshot({ path: "../roomPink.png" });
-  await p.click(".zoomRoom");
-  assert(
-    await p
-      .locator(".diorama")
-      .evaluate((el) => el.scrollWidth > el.clientWidth),
-  );
-  await p.click(".zoomRoom");
+    await p.locator("#classroom").screenshot({ path: "../compact.png" });
+  await p.click('[data-step="6"]');
+  assert.equal(await p.locator("[data-seat]").count(), 3);
   await click("profile");
+  assert.equal(await p.locator("[data-act=logoutAll]").count(), 0);
   await p.waitForSelector("#studyStats svg");
   assert.equal(await p.locator(".focusMetrics>div").count(), 6);
   assert((await p.locator("#studyStats svg").boundingBox()).height > 90);
@@ -511,18 +508,16 @@ try {
   await p.click(".jumpRoom");
   if (process.env.VISUAL)
     await p.locator(".roomFrame").screenshot({ path: "../roomGreen.png" });
-  assert.equal(await p.locator(".roster>div").count(), 45);
-  await p.click('[data-step="45"]');
-  assert.equal(await p.locator(".roster>div").count(), 1);
-  await p.click('[data-step="-45"]');
+  assert.equal(await p.locator(".roster>div").count(), 6);
+  await p.click('[data-step="6"]');
+  assert.equal(await p.locator(".roster>div").count(), 6);
+  await p.click('[data-step="-6"]');
   await click("tasks");
   await p.waitForSelector("main:not([aria-busy])");
   const at = async (h) => {
     const date = new Date();
     date.setHours(h, 15, 0, 0);
-    state.day = date.toLocaleDateString("sv-SE", {
-      timeZone: "Africa/Casablanca",
-    });
+    state.day = scoreDay(date);
     await p.clock.setFixedTime(date);
   };
   await at(7);
@@ -588,13 +583,17 @@ try {
       json: [1, 2, 3, 4].map((a) => ({
         s: a === 1 ? 1 : 2,
         a: a === 1 ? 7 : a - 1,
-        text: "اختبار",
+        text: "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ",
       })),
     }),
   );
   await p.click("[data-reminder=quran] button");
   await p.waitForSelector("[data-finish]");
-  assert.equal(await p.locator(".reader bdi").count(), 2);
+  assert.equal(await p.locator(".maghribi bdi").count(), 2);
+  await p.evaluate(() => document.fonts.ready);
+  assert(await p.evaluate(() => document.fonts.check("26px Bouazzi")));
+  if (process.env.VISUAL)
+    await p.locator("dialog").screenshot({ path: "../maghribi.png" });
   await p.click("[data-finish]");
   await p.waitForSelector("dialog", { state: "hidden" });
   assert.deepEqual(state.tasks[1].refs, ["1:7-7", "2:1-1"]);

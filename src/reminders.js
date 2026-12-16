@@ -133,6 +133,7 @@ export function reminders({ state, open, api, save, escape, dialog }) {
       try {
         let refs;
         if (q) {
+          root.classList.add("maghribi");
           const index = state.eighth_index;
           const groups = splitQuarter(
             await api(null, Math.ceil(index / 2)),
@@ -150,7 +151,24 @@ export function reminders({ state, open, api, save, escape, dialog }) {
                   chapters[g.s - 1][0] +
                   "</h3><p>" +
                   g.lines
-                    .map((v) => escape(v.text) + " <bdi>﴿" + v.a + "﴾</bdi>")
+                    .map(
+                      (v) =>
+                        v.text
+                          .split(/(\s+)/)
+                          .map((word) =>
+                            /[\u0657-\u065d\u06d6-\u06ed\u08d3-\u08ff]/u.test(
+                              word,
+                            )
+                              ? '<span class="quranMarks">' +
+                                escape(word) +
+                                "</span>"
+                              : escape(word),
+                          )
+                          .join("") +
+                        " <bdi>﴿" +
+                        v.a +
+                        "﴾</bdi>",
+                    )
                     .join(" ") +
                   "</p>",
               )
