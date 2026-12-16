@@ -1,3 +1,4 @@
+import { localDay, windows, reminders, reconcile } from "./src/reminders.js";
 import { roomView, profileStats, refresh, studyUser } from "./src/study.js";
 import { classicIcon } from "./src/classic-icons.js";
 import { observeActivity, duration } from "./src/activity.js";
@@ -240,10 +241,10 @@ function auth(next = "login") {
  </form></section>`;
   paint();
 }
-async function api(passage) {
+async function api(passage, quarter) {
   const session = (await db.auth.getSession()).data.session;
   if (!session) throw Error("سجّل الدخول من جديد");
-  const r = await fetch("/api/daily", {
+  const r = await fetch("/api/daily" + (quarter ? "?quarter=" + quarter : ""), {
     method: passage ? "POST" : "GET",
     headers: {
       Authorization: "Bearer " + session.access_token,
@@ -290,13 +291,18 @@ async function sync(op = "state", args = {}) {
   main.setAttribute("aria-busy", "true");
   try {
     const next = await unwrap(
-      db.rpc("daily_app", { op, args: { day: old, ...args } }),
+      db.rpc("daily_local", {
+        local_day: localDay(),
+        op,
+        args: { day: old, ...args },
+      }),
     );
     if (epoch !== ver) return false;
-    data = next;
+    if (data?.localDay !== next.localDay) modal.close();
+    data = reconcile(next);
     if (old !== data.day) {
       hadith = null;
-      modal.close();
+      if (!modal.querySelector(".reader")) modal.close();
       fetchQuote();
     }
     if (!staff() && page === "admin") page = "tasks";
@@ -305,13 +311,15 @@ async function sync(op = "state", args = {}) {
   } catch (e) {
     if (epoch !== ver) return false;
     const msg =
-      e.message === "stale_day"
-        ? "بدأ يوم جديد، حدّث القائمة"
-        : e.code === "23505"
-          ? "هذه المهمة موجودة بالفعل"
-          : e.code === "PGRST202"
-            ? "قاعدة بيانات المهام اليومية غير مفعّلة بعد."
-            : "تعذّر حفظ التغييرات أو تحميل البيانات. تحقّق من الاتصال والصلاحيات.";
+      e.message === "already_read"
+        ? "تم تسجيل الورد بالفعل"
+        : e.message === "stale_day"
+          ? "بدأ يوم جديد، حدّث القائمة"
+          : e.code === "23505"
+            ? "هذه المهمة موجودة بالفعل"
+            : e.code === "PGRST202"
+              ? "قاعدة بيانات المهام اليومية غير مفعّلة بعد."
+              : "تعذّر حفظ التغييرات أو تحميل البيانات. تحقّق من الاتصال والصلاحيات.";
     if (!data)
       main.innerHTML =
         '<section class="card"><p>' +
@@ -321,7 +329,10 @@ async function sync(op = "state", args = {}) {
         "</section>";
     else if (modal.open) modal.querySelector(".error").textContent = msg;
     else toast(msg);
-    if (e.message === "stale_day") setTimeout(() => sync(), 0);
+    if (e.message === "stale_day" || e.message === "already_read") {
+      modal.close();
+      setTimeout(() => sync(), 0);
+    }
   } finally {
     busy = false;
     main.removeAttribute("aria-busy");
@@ -343,7 +354,7 @@ function row(t) {
   return `<div class="row ${t.done ? "done" : ""}">
  <button class="task" data-act="task-${t.id}" role="checkbox" aria-checked="${t.done}">
  <span class="tile hue${t.id % 5}">${root.dataset.style === "classic" ? classicIcon(t.reading ? "الورد اليومي" : t.title.trim()) : icon(ico)}</span>
- <span>${esc(t.title)}${t.ref ? `<small>${esc(chapters[parsePassage(t.ref).id - 1][0])} · <bdi>${t.ref.split(":")[1]}</bdi></small>` : ""}</span>
+ <span>${esc(t.title)}${t.ref ? `<small>${(t.refs || [t.ref]).map((r) => esc(chapters[parsePassage(r).id - 1][0]) + " · <bdi>" + esc(r.split(":")[1]) + "</bdi>").join("، ")}</small>` : ""}</span>
  ${t.reading && !t.done ? '<small class="tag">السورة والآيات</small>' : ""}
  <span class="circle">${t.done ? icon("check") : ""}</span></button>
  ${t.ref ? btn("read-" + t.id, "تدبّر", "sparkles", "link") : ""}</div>`;
@@ -364,7 +375,7 @@ function tasks() {
  <section class="scene"><span>${icon("calendar-days")}${date}</span><h1>${num(n * 10)} <small>نقطة اليوم</small></h1>
  <div class="track"><div style="width:${total ? (n / total) * 100 : 0}%"></div></div>
  <p>${n === total && n ? "اكتملت مهام اليوم، أحسنت!" : `${num(n)} من ${num(total)} مهام مكتملة`}</p></section>
- <section class="list"><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
+ <section class="list"><div id="reminders" dir="rtl"></div><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
  <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
  <aside id="quote" class="card"></aside></div>`;
 }
@@ -595,6 +606,7 @@ function render() {
           ? timerView() + roomView()
           : admin();
   mountTimer();
+  mountReminders();
   if (page === "focus") refresh();
   if ($("#rankDay")) $("button[data-act=next]").disabled = true;
   quote();
@@ -928,16 +940,38 @@ db.auth.onAuthStateChange((evt, session) => {
     if (ver === epoch) sync();
   }, 0);
 });
+let currentWindow = "",
+  nextRefresh = 0;
+function mountReminders() {
+  const host = $("#reminders");
+  if (!host) return;
+  host.replaceChildren();
+  currentWindow = windows().join();
+  reminders({ state: data, open, api, save: sync, escape: esc, dialog: modal });
+}
 function refreshDay() {
   if (
     !document.hidden &&
     data &&
     !busy &&
-    new Date().toLocaleDateString("sv-SE", {
-      timeZone: "Africa/Casablanca",
-    }) !== data.day
+    page === "tasks" &&
+    windows().join() !== currentWindow
   )
+    mountReminders();
+
+  if (
+    !document.hidden &&
+    data &&
+    !busy &&
+    Date.now() >= nextRefresh &&
+    (localDay() !== data.localDay ||
+      new Date().toLocaleDateString("sv-SE", {
+        timeZone: "Africa/Casablanca",
+      }) !== data.day)
+  ) {
+    nextRefresh = Date.now() + 15000;
     sync();
+  }
 }
-setInterval(refreshDay, 15000);
+setInterval(refreshDay, 1000);
 document.addEventListener("visibilitychange", refreshDay);

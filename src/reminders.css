@@ -1,0 +1,92 @@
+#reminders:empty {
+  display: none;
+}
+.reminder {
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--secondary);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  background: linear-gradient(115deg, var(--surface), var(--tint));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+.reminder[data-reminder="quran"] {
+  border-inline-start-color: var(--primary);
+}
+.reminder > div,
+.reader article div,
+.reader label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.reminder button,
+.reader [data-count] {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  min-width: 64px;
+  min-height: 44px;
+  justify-content: center;
+}
+.reminder button:first-child,
+.reader [data-count] {
+  background: var(--ink);
+  color: var(--surface);
+}
+.reader article {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.reader p {
+  font:
+    1.3rem/2.1 "Noto Naskh Arabic",
+    "Vazirmatn Variable",
+    serif;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+  color: var(--text-primary);
+}
+.reader bdi,
+.reader h3,
+.reader .recited small {
+  color: var(--ink);
+}
+.reader article div {
+  margin-top: 10px;
+  justify-content: space-between;
+}
+.reader label {
+  margin: 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+.reader input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  accent-color: var(--ink);
+  margin: 0;
+}
+.reader [data-finish] {
+  margin-top: 18px;
+}
+
+.reminder[data-reminder="quran"] button {
+  width: 100%;
+}
+.reminder strong {
+  text-wrap: balance;
+}
+.reader p {
+  white-space: pre-line;
+}
+.reader article.recited {
+  border-bottom-color: var(--secondary);
+}

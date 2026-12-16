@@ -28,6 +28,49 @@ async function json(url, options = {}) {
   }
   return r.json();
 }
+export function quarter(number) {
+  if (!Number.isInteger(number) || number < 1 || number > 240)
+    fail(400, "رقم الربع غير صالح");
+  return cached("quarter:" + number, async () => {
+    try {
+      const { data } = await json(
+        "https://api.alquran.cloud/v1/hizbQuarter/" + number + "/quran-uthmani",
+        { signal: AbortSignal.timeout(5000) },
+      );
+      if (
+        data.number !== number ||
+        data.edition.identifier !== "quran-uthmani" ||
+        data.ayahs.length < 2 ||
+        data.ayahs.some(
+          (v) => !v.surah?.number || !v.numberInSurah || !/[ء-ي]/.test(v.text),
+        )
+      )
+        throw Error();
+      return data.ayahs.map((v) => ({
+        s: v.surah.number,
+        a: v.numberInSurah,
+        text: v.text,
+      }));
+    } catch {
+      const { verses, pagination } = await json(
+        "https://api.quran.com/api/v4/verses/by_rub_el_hizb/" +
+          number +
+          "?fields=text_uthmani&per_page=300",
+      );
+      if (
+        pagination.total_records !== verses.length ||
+        verses.length < 2 ||
+        verses.some((v) => v.rub_el_hizb_number !== number)
+      )
+        throw Error();
+      return verses.map((v) => ({
+        s: Number(v.verse_key.split(":")[0]),
+        a: v.verse_number,
+        text: v.text_uthmani,
+      }));
+    }
+  });
+}
 export async function dailyHadith(gender) {
   const day = new Date().toLocaleDateString("sv-SE", {
     timeZone: "Africa/Casablanca",
@@ -136,6 +179,18 @@ export default async function handler(req, res) {
       },
     );
     if (!user.id || user.is_anonymous) fail(401, "سجّل الدخول أولًا");
+    if (req.method === "GET" && req.url?.includes("?quarter="))
+      return res.end(
+        JSON.stringify(
+          await quarter(
+            Number(
+              new URL(req.url, "https://orema.local").searchParams.get(
+                "quarter",
+              ),
+            ),
+          ),
+        ),
+      );
     if (req.method === "GET")
       return res.end(
         JSON.stringify(await dailyHadith(user.user_metadata?.gender)),
