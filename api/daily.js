@@ -28,22 +28,26 @@ async function json(url, options = {}) {
   }
   return r.json();
 }
-export function dailyHadith() {
+export async function dailyHadith(gender) {
   const day = new Date().toLocaleDateString("sv-SE", {
     timeZone: "Africa/Casablanca",
   });
-  return cached("hadith:" + day, async () => {
-    const { hadiths } = await json(
+  const { hadiths } = await cached("hadith:" + day, async () => {
+    return json(
       "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-nawawi.json",
     );
-    const ids = [1, 3, 5, 6, 7, 9, 10, 13, 15, 16, 17, 20, 21, 22, 23, 24, 26];
-    const number = ids[Math.floor(Date.parse(day) / 86400000) % ids.length];
-    const text = hadiths
-      .find((h) => Number(h.hadithnumber) === number)
-      ?.text?.trim();
-    if (!text || !/[ء-ي]/.test(text)) throw Error("hadith");
-    return { day, number, text, source: "الأربعون النووية" };
   });
+  const ids = [1, 3, 5, 6, 7, 9, 10, 13, 15, 16, 17, 20, 21, 22, 23, 24, 26];
+  const number =
+    ids[
+      (Math.floor(Date.parse(day) / 86400000) + (gender === "female" ? 8 : 0)) %
+        ids.length
+    ];
+  const text = hadiths
+    .find((h) => Number(h.hadithnumber) === number)
+    ?.text?.trim();
+  if (!text || !/[ء-ي]/.test(text)) throw Error("hadith");
+  return { day, number, text, source: "الأربعون النووية" };
 }
 export async function tafsir({ id, start, end }) {
   const parts = [],
@@ -133,7 +137,9 @@ export default async function handler(req, res) {
     );
     if (!user.id || user.is_anonymous) fail(401, "سجّل الدخول أولًا");
     if (req.method === "GET")
-      return res.end(JSON.stringify(await dailyHadith()));
+      return res.end(
+        JSON.stringify(await dailyHadith(user.user_metadata?.gender)),
+      );
     let range;
     try {
       const value = (await body(req))?.passage;

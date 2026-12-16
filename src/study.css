@@ -1,0 +1,112 @@
+#classroom {
+  max-width: 540px;
+  margin: 16px auto;
+  padding: 14px;
+  width: 100%;
+}
+.roomHead,
+.roster > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.roomHead {
+  margin: 6px 0 12px;
+  color: var(--ink);
+}
+.roomFrame {
+  position: relative;
+}
+.diorama {
+  position: relative;
+  overflow: auto;
+  border-radius: 18px;
+  direction: ltr;
+}
+.diorama svg,
+#studyStats svg {
+  height: auto;
+  max-width: none;
+  display: block;
+  width: 100%;
+}
+#classroom.zoomed .diorama svg {
+  width: 160%;
+}
+#classroom .zoomRoom {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  font-size: 24px;
+  background: #ffffffdf;
+  color: #222;
+  width: 44px;
+  padding: 0;
+}
+.roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+.roster > div {
+  font-size: 14px;
+  padding: 7px 10px;
+  border-radius: 13px;
+  background: var(--tint);
+  overflow-wrap: anywhere;
+}
+.roster small:before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  background: #1ac986;
+  margin-left: 4px;
+}
+.roster .studying small:before {
+  background: #ffa91d;
+}
+#studyStats {
+  margin: 14px 0;
+  font-size: 14px;
+}
+#studyStats text {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  text-anchor: middle;
+}
+.level {
+  padding: 12px 16px;
+  background: var(--tint);
+  color: var(--ink);
+  border-radius: 18px;
+}
+.level progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin: 6px auto;
+  accent-color: var(--ink);
+}
+#studyStats .summary > div {
+  padding: 7px 2px;
+  font-size: 12px;
+}
+#studyStats .summary b {
+  font-size: 16px;
+}
+#timer .jumpRoom {
+  margin: auto;
+  background: var(--tint);
+  color: var(--ink);
+  border-radius: 20px;
+  font-size: 14px;
+  padding: 5px 15px;
+}
+#classroom {
+  scroll-margin-top: 90px;
+}

@@ -1,4 +1,8 @@
 import { it, expect, vi } from "vitest";
+vi.mock("../../study.js", () => ({
+  completeFocus: vi.fn(),
+  updateFocus: vi.fn(),
+}));
 it("schedules an audible sequence for completion, cancelling it on pause", async () => {
   vi.useFakeTimers();
   const starts = [],
@@ -16,7 +20,14 @@ it("schedules an audible sequence for completion, cancelling it on pause", async
     },
     set onclick(fn) {
       click = () =>
-        fn({ target: { closest: () => ({ dataset: { clock: "play" } }) } });
+        fn({
+          target: {
+            closest: () => ({
+              classList: { contains: () => false },
+              dataset: { clock: "play" },
+            }),
+          },
+        });
     },
   };
   vi.stubGlobal("document", {
@@ -59,6 +70,9 @@ it("schedules an audible sequence for completion, cancelling it on pause", async
     expect(starts[8]).toBe(1490);
     vi.advanceTimersByTime(1490000);
     expect(starts).toHaveLength(16);
+    expect(
+      (await import("../../study.js")).completeFocus,
+    ).toHaveBeenCalledExactlyOnceWith(Date.now(), 25);
     expect(node.textContent).toContain("1");
   } finally {
     vi.useRealTimers();

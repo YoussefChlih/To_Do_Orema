@@ -228,6 +228,29 @@ try {
     ).rows[0].total,
     10,
   );
+  await db.exec(readFileSync("supabase/migrations/009_study.sql", "utf8"));
+  const study = async (n, action = "room", left = 0) =>
+    (
+      await db.query(
+        "select public.study($1,$1,$2,$3,date_trunc('hour',now()),25) as x",
+        [id(n), action, left],
+      )
+    ).rows[0].x;
+  await as(1);
+  assert.deepEqual(await study(1), []);
+  await as(2);
+  await study(2, "ping", 900);
+  await study(2, "finish");
+  await study(2, "finish");
+  assert.equal((await study(2, "stats")).total, 25);
+  await as(3);
+  await assert.rejects(study(2, "stats"));
+  assert.equal((await study(3, "stats")).total, 0);
+  const room = await study(3);
+  assert.equal(room.length, 2);
+  assert(room[1].focusing);
+  assert.deepEqual(Object.keys(room[1]).sort(), ["focusing", "mine", "name"]);
+  await assert.rejects(db.query("select * from orema_private.study_log"));
   console.log("Daily permissions, privacy, scoring and admin tests OK");
 } finally {
   await db.close();
