@@ -40,6 +40,7 @@ function studyStats() {
 }
 export function studyUser(id) {
   statsCache = null;
+  confirmedEnd = 0;
   account = id;
   until = 0;
   offset = 0;
@@ -48,7 +49,16 @@ export function studyUser(id) {
 }
 export function updateFocus(end) {
   until = end;
-  if (account) setTimeout(refresh, 0);
+  // Let the initial checklist request start before registering idle presence.
+  if (account) {
+    const current = version;
+    setTimeout(
+      () => {
+        if (version === current && until === end) refresh();
+      },
+      end || pending().length || $("classroom") ? 0 : 1200,
+    );
+  }
 }
 export function completeFocus(finished, duration_min) {
   if (!account) return;
@@ -89,6 +99,7 @@ export async function refresh() {
   flush();
   const el = $("classroom"),
     v = ++version;
+  const deadline = until;
   const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
   if (document.hidden && !remaining) return leaveRoom();
   try {
@@ -97,6 +108,7 @@ export async function refresh() {
       call(room ? "room" : "ping", { remaining }),
       room ? import("./classroom.js") : null,
     ]);
+    if (v === version) confirmedEnd = deadline;
     if (art && el === $("classroom") && v === version && Array.isArray(people))
       draw(el, people, art);
   } catch {
@@ -106,9 +118,12 @@ export async function refresh() {
     }
   }
 }
+// A hidden tab only needs to send a deadline once. Keep retrying if offline.
+let confirmedEnd = 0;
 setInterval(() => {
-  if (!document.hidden || until > Date.now()) refresh();
-}, 15000);
+  if (!document.hidden || (until > Date.now() && confirmedEnd !== until))
+    refresh();
+}, 22000);
 document.addEventListener("visibilitychange", refresh);
 window.addEventListener("online", refresh);
 export function roomView() {

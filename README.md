@@ -53,7 +53,9 @@ Reminders follow the **device's local time**. A member travelling outside Morocc
 | 18:00–23:59 | Evening adhkar prompt if unfinished |
 | From 19:00 | Daily recap with progress and rewards |
 | 20:00–22:59 | Daily member check-in popup if no feedback has been sent |
-| 23:00–23:59 | Quran catch-up prompt if the daily reading is still incomplete |
+| 23:00–23:59 | Closing prayer and a separate Quran prompt if reading is incomplete |
+
+The first Pomodoro visit each local day opens a study prayer. The closing prayer appears once while the app is visible during the 23:00 hour. Both use per-account browser storage. The prayers are inspired by [Twinkl’s study prayers](https://www.twinkl.ae/blog/studying-prayers-ar).
 
 ### Roles and privacy
 
@@ -63,7 +65,7 @@ Reminders follow the **device's local time**. A member travelling outside Morocc
 | Admin | Manage daily tasks, review ranking history and member statistics, and reply to feedback. |
 | Superadmin | Manage admins, review platform activity and feedback authors, and stay hidden from public rankings and study-room presence. |
 
-Feedback is private between the sender and authorized staff. The superadmin can identify the sender.
+Feedback is private between the sender and authorized staff. The superadmin can identify the sender and permanently delete a thread, including all comments and replies. Migration `015_feedback_delete.sql` enforces this permission. Feedback lives in `orema_private.feedback`. Keep this schema out of the exposed API schemas.
 
 ## Quick start
 
@@ -108,7 +110,7 @@ Open [localhost on port 4174](http://127.0.0.1:4174/) or use the URL printed in 
 1. Place the private SQL files in `supabase/migrations/`. Keep them out of Git.
 2. On an empty project, run `001_orema.sql` once. Never rerun it on an existing database.
 3. Create and confirm the owner account and verify that its profile exists. Check that the owner email configured in the private scripts matches this account before applying `002_daily.sql`.
-4. Apply the remaining migrations in numeric order through `014_focus_feedback.sql`. For an existing project, check its migration history first and apply only pending files.
+4. Apply the remaining migrations in numeric order through `015_feedback_delete.sql`. For an existing project, check its migration history first and apply only pending files.
 5. Keep `orema_private` outside the schemas exposed by the Supabase Data API. The app uses database functions to access protected records.
 6. Configure the Supabase Auth site URL and allowed redirects for your local and deployed origins. Enable Google sign-in if you plan to offer it alongside email and password.
 

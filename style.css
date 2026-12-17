@@ -1187,7 +1187,7 @@ body:has(dialog[open]) {
   border: 3px dotted var(--primary);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .task[aria-busy="true"] .circle {
+  .task[aria-busy="true"][aria-checked="false"] .circle {
     animation: savingTask 1s linear infinite;
   }
   @keyframes savingTask {

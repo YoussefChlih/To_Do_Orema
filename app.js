@@ -425,10 +425,28 @@ async function fetchQuote() {
   const day = data.day,
     version = epoch;
   try {
-    const next = await api();
+    const cacheKey =
+      "orema-quote-" + account + "-" + user.user_metadata?.gender;
+    let cached;
+    try {
+      cached = JSON.parse(sessionStorage.getItem(cacheKey));
+    } catch {}
+    const hit =
+      cached?.day === quoteDay &&
+      typeof cached.value?.text === "string" &&
+      Number.isInteger(cached.value.number);
+    const next = hit ? cached.value : await api();
     if (sequence !== quoteRequest || version !== epoch || data?.day !== day)
       return;
     hadith = next;
+    if (!hit) {
+      try {
+        sessionStorage.setItem(
+          cacheKey,
+          JSON.stringify({ day: quoteDay, value: next }),
+        );
+      } catch {}
+    }
   } catch {
     if (sequence !== quoteRequest || version !== epoch || data?.day !== day)
       return;
@@ -713,6 +731,7 @@ function feedbackCard(m) {
  ${m.done ? "<small>تمت المعالجة</small>" : personal ? "<small>قيد المراجعة</small>" : ""}
  ${canComment ? btn("comment-" + m.id, "إضافة تعليق", "message-square", "wide") : canReply ? btn("respond-" + m.id, replies.length ? "إضافة ردّ آخر" : "ردّ برسالة", "message-square", "wide response") : ""}
  ${form}
+ ${owner() && !personal ? btn("removeFeedback-" + m.id, "حذف الملاحظة", "trash-2", "link") : ""}
  ${!personal && !m.done ? btn("resolve-" + m.id, "تحديد كمعالَجة", "check", "link") : ""}</article>`;
 }
 async function inbox(before = null, mine = false, resolve = null) {
@@ -1034,6 +1053,38 @@ document.addEventListener("click", async (e) => {
   if (a === "activity") return activityReport();
   if (a === "inbox") return inbox();
   if (a === "older") return inbox(+id, personal);
+  if (a === "removeFeedback" && owner() && !personal) {
+    if (
+      !window.confirm(
+        "حذف هذه الملاحظة وكل التعليقات والردود المرتبطة بها نهائيًا؟ لا يمكن التراجع عن الحذف.",
+      )
+    )
+      return;
+    const version = inboxVersion,
+      session = epoch;
+    button.disabled = true;
+    try {
+      const deleted = await unwrap(db.rpc("delete_feedback", { target: id }));
+      if (
+        version !== inboxVersion ||
+        epoch !== session ||
+        !button.isConnected ||
+        !modal.open
+      )
+        return;
+      button.closest("[data-thread]").remove();
+      if (!$("#box [data-thread]")) await inbox();
+      if (epoch === session)
+        toast(deleted ? "تم حذف الملاحظة وردودها" : "الملاحظة غير موجودة");
+    } catch {
+      if (button.isConnected) {
+        button.disabled = false;
+        modal.querySelector(".error").textContent =
+          "تعذّر حذف الملاحظة. تحقّق من صلاحياتك وحاول مجددًا.";
+      }
+    }
+    return;
+  }
   if (a === "resolve") return inbox(cursor, false, +id);
   if (a === "resumeTasks") {
     modal.close();
@@ -1099,14 +1150,7 @@ document.addEventListener("click", async (e) => {
     }
     window.scrollTo(0, 0);
     if (page === "focus") {
-      const key = "orema-dua-" + account;
-      if (localStorage.getItem(key) !== localDay()) {
-        $("#timer h1").insertAdjacentHTML(
-          "afterend",
-          '<div class="studyDua" role="status"><strong>﴿رَبِّ زِدْنِي عِلْمًا﴾</strong> <small>سورة طه · 114</small></div>',
-        );
-        localStorage.setItem(key, localDay());
-      }
+      showStudyDua();
       return;
     }
     return sync();
@@ -1114,11 +1158,22 @@ document.addEventListener("click", async (e) => {
   if (a === "task" && rollover()) return sync();
   if (a === "task") {
     if (askReading(readerOptions(), t)) return;
+    // Show the tap immediately. The server remains authoritative for points.
+    const wrapper = button.closest(".row");
+    const mark = button.querySelector(".circle");
+    function preview(done) {
+      wrapper.classList.toggle("done", done);
+      button.setAttribute("aria-checked", String(done));
+      mark.innerHTML = done ? icon("check") : "";
+    }
     button.setAttribute("aria-busy", "true");
+    preview(!t.done);
     try {
       if ((await sync("check", { id: t.id, done: !t.done })) && !modal.open)
         $('button[data-act="' + action + '"]')?.focus({ preventScroll: true });
     } finally {
+      if (button.isConnected)
+        preview(data?.tasks.find((x) => x.id === t.id)?.done ?? t.done);
       button.removeAttribute("aria-busy");
     }
     return;
@@ -1371,6 +1426,7 @@ db.auth.onAuthStateChange((evt, session) => {
   nav.replaceChildren();
   epoch++;
   lessonRequests.clear();
+  $("#nightDua")?.remove();
   account = session?.user.id || "";
   studyUser(account);
   bindTimer(account);
@@ -1487,6 +1543,7 @@ async function remindMember() {
   }
 }
 function displayCheckIn() {
+  nightDua();
   remindMember();
   eveningRecap();
   const host = $("#checkinSlot");
@@ -1530,6 +1587,57 @@ function mountReminders() {
   currentWindow = windows().join();
   reminders(readerOptions());
 }
+// General supplications inspired by https://www.twinkl.ae/blog/studying-prayers-ar
+// The two daily reminders are independent, including when study begins after 23:00.
+function showStudyDua() {
+  const day = localDay(),
+    key = "orema-dua-" + account;
+  if (!account || localStorage.getItem(key) === day) return;
+  open(
+    "دعاء قبل المذاكرة",
+    `<div class="studyDua" dir="rtl">
+      <strong>﴿رَبِّ زِدْنِي عِلْمًا﴾</strong>
+      <small>سورة طه · 114</small>
+      <p>اللهمّ بارك لي في وقتي، واشرح صدري للفهم، وارزقني علمًا نافعًا وعملًا صالحًا.</p>
+      ${btn("close", "بسم الله، أبدأ المذاكرة", "", "primary wide")}
+    </div>`,
+  );
+  localStorage.setItem(key, day);
+}
+function nightDua() {
+  const day = localDay(),
+    key = "orema-night-dua-" + account;
+  const current = $("#nightDua");
+  if (
+    !account ||
+    !data ||
+    new Date().getHours() !== 23 ||
+    (current && current.dataset.day !== day)
+  ) {
+    current?.remove();
+    return;
+  }
+  if (
+    current ||
+    document.hidden ||
+    modal.open ||
+    localStorage.getItem(key) === day
+  )
+    return;
+  const card = document.createElement("aside");
+  card.id = "nightDua";
+  card.className = "studyDua card";
+  card.dataset.day = day;
+  card.setAttribute("role", "status");
+  card.innerHTML = `<div class="line"><strong>دعاء ختام اليوم</strong>
+    <button type="button" class="round" aria-label="إغلاق دعاء ختام اليوم">${icon("x")}</button></div>
+    <p>اللهمّ لك الحمد على ما علّمتني، ثبّت في قلبي ما تعلّمتُ اليوم، وذكّرني به حين أحتاج إليه، وانفعني به.</p>`;
+  card.querySelector("button").onclick = () => card.remove();
+  document.body.append(card);
+  localStorage.setItem(key, day);
+  setTimeout(() => card.remove(), 30000);
+}
+modal.addEventListener("close", nightDua);
 function refreshDay() {
   if (!document.hidden && data && quoteDay !== scoreDay(new Date(), 0)) {
     hadith = null;
