@@ -3,7 +3,7 @@ export default {
   showPassword: 'إظهار',
   hidePassword: 'إخفاء',
   unfinished: 'غير مكتملة',
-  appName: 'أوريما',
+  appName: 'منظمة التجديد الطلابي – فرع الرباط',
   tagline: 'إيقاعك. فريقك.',
   authSubtitle: 'حوّل حماسك الفردي إلى انضباط أكاديمي مستدام.',
   login: 'تسجيل الدخول',
