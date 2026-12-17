@@ -1150,14 +1150,7 @@ document.addEventListener("click", async (e) => {
     }
     window.scrollTo(0, 0);
     if (page === "focus") {
-      const key = "orema-dua-" + account;
-      if (localStorage.getItem(key) !== localDay()) {
-        $("#timer h1").insertAdjacentHTML(
-          "afterend",
-          '<div class="studyDua" role="status"><strong>﴿رَبِّ زِدْنِي عِلْمًا﴾</strong> <small>سورة طه · 114</small></div>',
-        );
-        localStorage.setItem(key, localDay());
-      }
+      showStudyDua();
       return;
     }
     return sync();
@@ -1433,6 +1426,7 @@ db.auth.onAuthStateChange((evt, session) => {
   nav.replaceChildren();
   epoch++;
   lessonRequests.clear();
+  $("#nightDua")?.remove();
   account = session?.user.id || "";
   studyUser(account);
   bindTimer(account);
@@ -1549,6 +1543,7 @@ async function remindMember() {
   }
 }
 function displayCheckIn() {
+  nightDua();
   remindMember();
   eveningRecap();
   const host = $("#checkinSlot");
@@ -1592,6 +1587,57 @@ function mountReminders() {
   currentWindow = windows().join();
   reminders(readerOptions());
 }
+// General supplications inspired by https://www.twinkl.ae/blog/studying-prayers-ar
+// The two daily reminders are independent, including when study begins after 23:00.
+function showStudyDua() {
+  const day = localDay(),
+    key = "orema-dua-" + account;
+  if (!account || localStorage.getItem(key) === day) return;
+  open(
+    "دعاء قبل المذاكرة",
+    `<div class="studyDua" dir="rtl">
+      <strong>﴿رَبِّ زِدْنِي عِلْمًا﴾</strong>
+      <small>سورة طه · 114</small>
+      <p>اللهمّ بارك لي في وقتي، واشرح صدري للفهم، وارزقني علمًا نافعًا وعملًا صالحًا.</p>
+      ${btn("close", "بسم الله، أبدأ المذاكرة", "", "primary wide")}
+    </div>`,
+  );
+  localStorage.setItem(key, day);
+}
+function nightDua() {
+  const day = localDay(),
+    key = "orema-night-dua-" + account;
+  const current = $("#nightDua");
+  if (
+    !account ||
+    !data ||
+    new Date().getHours() !== 23 ||
+    (current && current.dataset.day !== day)
+  ) {
+    current?.remove();
+    return;
+  }
+  if (
+    current ||
+    document.hidden ||
+    modal.open ||
+    localStorage.getItem(key) === day
+  )
+    return;
+  const card = document.createElement("aside");
+  card.id = "nightDua";
+  card.className = "studyDua card";
+  card.dataset.day = day;
+  card.setAttribute("role", "status");
+  card.innerHTML = `<div class="line"><strong>دعاء ختام اليوم</strong>
+    <button type="button" class="round" aria-label="إغلاق دعاء ختام اليوم">${icon("x")}</button></div>
+    <p>اللهمّ لك الحمد على ما علّمتني، ثبّت في قلبي ما تعلّمتُ اليوم، وذكّرني به حين أحتاج إليه، وانفعني به.</p>`;
+  card.querySelector("button").onclick = () => card.remove();
+  document.body.append(card);
+  localStorage.setItem(key, day);
+  setTimeout(() => card.remove(), 30000);
+}
+modal.addEventListener("close", nightDua);
 function refreshDay() {
   if (!document.hidden && data && quoteDay !== scoreDay(new Date(), 0)) {
     hadith = null;

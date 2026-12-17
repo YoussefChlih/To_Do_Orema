@@ -46,6 +46,20 @@ try {
     });
   }
 
+  // Keep the real wall clock from triggering the night card over unrelated flows.
+  await p.addInitScript(() => {
+    if (new Date().getHours() === 23) {
+      const now = new Date();
+      localStorage.setItem(
+        "orema-night-dua-test",
+        [
+          now.getFullYear(),
+          String(now.getMonth() + 1).padStart(2, "0"),
+          String(now.getDate()).padStart(2, "0"),
+        ].join("-"),
+      );
+    }
+  });
   let deletedThread = false;
   let legacy = false,
     alreadySent = true;
@@ -502,10 +516,11 @@ try {
   assert.equal(await p.locator(".response").count(), 0);
   await click("close");
   await click("focus");
-  assert.match(await p.innerText(".studyDua"), /114/);
+  assert.match(await p.innerText("dialog[open] .studyDua"), /114/);
+  await p.click(".studyDua .primary");
   await click("tasks");
   await click("focus");
-  assert.equal(await p.locator(".studyDua").count(), 0);
+  assert.equal(await p.locator("dialog[open] .studyDua").count(), 0);
   await p.setViewportSize({ width: 375, height: 812 });
   if (process.env.VISUAL)
     await p.waitForSelector("#toast", { state: "hidden" });
@@ -814,7 +829,18 @@ try {
   await p.reload();
   await p.waitForSelector(".task");
   assert.equal(await p.locator(".eveningCard").count(), 0);
-  await at(23);
+  await at(22, 59);
+  await p.evaluate(() => {
+    localStorage.removeItem("orema-night-dua-test");
+    window.dispatchEvent(new Event("focus"));
+  });
+  assert.equal(await p.locator("#nightDua").count(), 0);
+  await at(23, 0);
+  await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await p.waitForSelector("#nightDua");
+  await p.click("#nightDua button");
+  await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+  assert.equal(await p.locator("#nightDua").count(), 0);
   await p.waitForSelector("[data-reminder=quran]");
   assert.equal(await p.locator("[data-reminder]").count(), 2);
   await shot("nightCards");
@@ -909,6 +935,10 @@ try {
   await click("profile");
   await p.click(".history summary");
   await p.waitForSelector('#myScores:has-text("130")');
+  await click("close");
+  await click("focus");
+  await p.waitForSelector("dialog[open] .studyDua");
+  await p.click(".studyDua .primary");
   assert.deepEqual(errors, []);
   console.log("Mobile and desktop smoke passed");
 } finally {
