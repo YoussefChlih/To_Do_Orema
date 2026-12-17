@@ -46,6 +46,7 @@ try {
     });
   }
 
+  let legacy = false;
   const comments = [];
   const errors = [];
   p.on("pageerror", (e) => {
@@ -172,7 +173,19 @@ try {
       return r.fulfill({ json: true });
     }
     if (r.request().url().endsWith("/my_task_stats"))
-      return r.fulfill({ json: { total: 130, best: 70, days: 2 } });
+      return r.fulfill({
+        json: {
+          total: 130,
+          best: 70,
+          days: 2,
+          week: legacy
+            ? undefined
+            : [0, 0, 0, 0, 0, 60, 70].map((points, i) => ({
+                date: "2026-12-" + (10 + i),
+                points,
+              })),
+        },
+      });
     if (r.request().url().endsWith("/feedback_thread")) {
       const args = r.request().postDataJSON();
       if (args.reply) {
@@ -326,7 +339,7 @@ try {
   assert.equal(await p.locator("[name=gender]").count(), 0);
   await p.setViewportSize({ width: 375, height: 812 });
   assert.equal(await p.locator(".task .petalIcon").count(), 9);
-  assert.equal(await p.locator("nav .petalIcon").count(), 3);
+  assert.equal(await p.locator("nav .petalIcon").count(), 4);
   const untouched = await p.locator("[data-act=task-3]").elementHandle();
   await shot("girlsHome");
   // Keep a background request pending while the user checks a task.
@@ -387,8 +400,7 @@ try {
   const panel = (name) => p.click("[data-panel=" + name + "]");
   await p.click(".history summary");
   await p.waitForSelector("#myScores:has-text('65')");
-  await p.click(".history summary");
-  await p.waitForSelector("#rewards:has-text('130 XP')");
+  await p.waitForSelector("#xp:has-text('130 / 150 XP')");
   assert.equal(await p.locator(".medals .won").count(), 2);
   assert(
     !/\p{Extended_Pictographic}/u.test(await p.locator("dialog").innerText()),
@@ -396,6 +408,8 @@ try {
   await p.locator(".remaining summary").click();
   assert.equal(await p.locator(".remaining li").count(), 7);
   await p.locator(".remaining summary").click();
+  await p.click(".history summary");
+  await p.locator("dialog").evaluate((e) => (e.scrollTop = 0));
   await p.waitForFunction(() =>
     document
       .querySelector(".dailyRing canvas")
@@ -405,7 +419,20 @@ try {
   );
   if (process.env.PROFILE_VISUAL)
     await p.locator("dialog").screenshot({ path: "../dailyProfile.png" });
-  const femaleMedal = await p.locator(".medals svg").first().innerHTML();
+  if (process.env.PROFILE_VISUAL) {
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p.locator("dialog").evaluate((e) => (e.scrollTop = 0));
+    await p.locator("dialog").screenshot({ path: "../girlProfile.png" });
+    await p.setViewportSize({ width: 320, height: 660 });
+  }
+  await p.click(".weekBars button:last-child");
+  await p.waitForSelector("#week small:has-text('70')");
+  await p.click(".medals button");
+  await p.waitForSelector("#awardRules .selected");
+  const femaleMedal = await p
+    .locator(".pin")
+    .first()
+    .evaluate((el) => getComputedStyle(el).backgroundPositionY);
   await panel("focus");
   await p.waitForSelector("#periodReport canvas[data-samples='7']");
   await p.locator("[data-period='30']").click();
@@ -471,6 +498,8 @@ try {
     await p.locator("#studyStats").screenshot({ path: "../statistics.png" });
   await click("close");
   await p.evaluate(() => window.scrollTo(0, 0));
+  if (process.env.PROFILE_VISUAL)
+    await p.screenshot({ path: "../newTimer.png" });
   await shot("pomoPink");
   await p.evaluate(() => (document.documentElement.dataset.style = "classic"));
   await p.evaluate(() =>
@@ -642,26 +671,42 @@ try {
   await p.waitForSelector(".recapFocus:has-text('90 د')");
   if (process.env.PROFILE_VISUAL) await p.screenshot({ path: "../recap.png" });
   await p.click(".recap");
-  await p.waitForSelector("#rewards .levelCard");
+  await p.waitForSelector("#rewards .pin");
   if (process.env.PROFILE_VISUAL)
     await p.locator("dialog").screenshot({ path: "../boyProfile.png" });
   assert.notEqual(
-    await p.locator(".medals svg").first().innerHTML(),
+    await p
+      .locator(".pin")
+      .first()
+      .evaluate((el) => getComputedStyle(el).backgroundPositionY),
     femaleMedal,
   );
-  await click("close");
+  await click("resumeTasks");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  assert(await p.locator(".task[aria-checked=false]:focus").count());
+  legacy = true;
+  await click("profile");
+  await p.waitForSelector('#week small:has-text("دقائق التركيز")');
+  await p.click(".profileNav [data-act=tasks]");
+  await p.waitForSelector("dialog", { state: "hidden" });
+  legacy = false;
   await at(21);
   assert.equal(await p.locator(".eveningCard").count(), 0);
   await at(22);
+  await click("profile");
   await p.waitForSelector(".eveningCard");
   await click("journal");
+  await p.locator(".mood label").last().click();
+  if (process.env.PROFILE_VISUAL)
+    await p.locator("dialog").screenshot({ path: "../journal.png" });
   await p.fill("[name=dayNote]", "يوم مثمر");
   await p.fill("[name=appNote]", "اقتراح للقاعة");
   await shot("checkin");
   await p.click("#journal button");
   await p.waitForSelector('#box:has-text("تم حفظ ملاحظتك")');
   assert(
-    messages.at(-1).includes("يوم مثمر") &&
+    messages.at(-1).includes("رائع") &&
+      messages.at(-1).includes("يوم مثمر") &&
       messages.at(-1).includes("اقتراح للقاعة"),
   );
   await click("close");
@@ -683,6 +728,7 @@ try {
   }
   state.role = "member";
   await p.reload();
+  await click("profile");
   await p.waitForSelector(".eveningCard");
   await click("skipJournal");
   await p.reload();
@@ -697,74 +743,74 @@ try {
     .getByText("نعم", { exact: true })
     .click();
   await p.waitForSelector("[data-reminder=evening]", { state: "detached" });
-  const sampleVerses = [
-    { s: 1, a: 7, text: "صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ" },
-    { s: 2, a: 1, text: " الٓمٓ" },
-    { s: 2, a: 2, text: "ذَٰلِكَ ٱلْكِتَـٰبُ لَا رَيْبَ ۛ فِيهِ ۛ هُدًى لِّلْمُتَّقِينَ" },
-    {
-      s: 2,
-      a: 3,
-      text: "ٱلَّذِينَ يُؤْمِنُونَ بِٱلْغَيْبِ وَيُقِيمُونَ ٱلصَّلَوٰةَ وَمِمَّا رَزَقْنَـٰهُمْ يُنفِقُونَ",
-    },
-  ];
-  await p.route("**/api/daily?quarter=1", (r) =>
-    r.fulfill({
-      json: sampleVerses,
-    }),
-  );
+  await p.route("**/api/daily?quarter=*", (r) => r.abort());
   const quran = p.locator("[data-reminder=quran]");
   await quran.getByText("نعم", { exact: true }).click();
   await p.waitForSelector("#reading");
   await click("close");
   assert(!state.tasks[1].done);
+  const startedReading = Date.now();
+  let lessonCalls = 0;
+  p.on("request", (req) => {
+    if (
+      req.method() === "POST" &&
+      req.url().endsWith("/api/daily") &&
+      req.postDataJSON().passage === "1:1-7"
+    )
+      lessonCalls++;
+  });
   await quran.getByText("لا", { exact: true }).click();
   await p.waitForSelector("[data-finish]");
-  assert.equal(await p.locator(".maghribi bdi").count(), 2);
-  assert.equal(await p.locator(".ayah.quranMarks").count(), 2);
-  await p.evaluate(() => document.fonts.ready);
-  assert(await p.evaluate(() => document.fonts.check("26px Bouazzi")));
+  console.log(
+    "Local Warsh reader, milliseconds from click to text:",
+    Date.now() - startedReading,
+  );
+  assert.equal(await p.locator(".maghribi bdi").count(), 22);
+  assert(await p.evaluate(() => document.fonts.check("28px Warsh")));
   assert.equal(
     await p.locator(".ayah").first().textContent(),
-    sampleVerses[0].text,
+    "بِسْمِ ࡴ۬للَّهِ ࡴ۬لرَّحْمَٰنِ ࡴ۬لرَّحِيمِ",
+  );
+  assert(
+    await p.locator("dialog").evaluate((e) => e.scrollWidth <= e.clientWidth),
   );
   if (process.env.PROFILE_VISUAL)
-    await p.locator("dialog").screenshot({ path: "../maghribi.png" });
-  await p.click(".scriptToggle");
-  await p.waitForSelector(".maghribi.amiri");
+    await p.locator("dialog").screenshot({ path: "../warsh.png" });
+  await p.click(".textSize button:last-child");
   assert.equal(
-    await p.evaluate(() => localStorage.getItem("orema-quran-font")),
-    "amiri",
+    await p
+      .locator(".ayah")
+      .first()
+      .evaluate((el) => getComputedStyle(el).fontSize),
+    "30px",
   );
-  await p.evaluate(() => document.fonts.ready);
-  if (process.env.PROFILE_VISUAL)
-    await p.locator("dialog").screenshot({ path: "../amiri.png" });
-  await p.click(".scriptToggle");
   await p.click("[data-finish]");
   await p.waitForSelector("#answer .practice");
   assert.equal(await p.locator("#tafsirPassage option").count(), 2);
   assert.equal(await quran.count(), 0);
   await click("close");
-  assert.deepEqual(state.tasks[1].refs, ["1:7-7", "2:1-1"]);
+  assert.deepEqual(state.tasks[1].refs, ["1:1-7", "2:1-16"]);
   let attempts = 0;
   await p.route("**/api/daily", (r) => {
     if (r.request().method() === "GET") return r.fallback();
     const ref = r.request().postDataJSON().passage;
-    if (ref === "2:1-1" && !attempts++)
+    if (ref === "2:1-16" && !attempts++)
       return r.fulfill({ status: 502, json: { error: "تعذّر التحميل" } });
     return r.fulfill({ json: lesson(ref) });
   });
   await click("read-2");
-  await p.waitForSelector('#answer:has-text("1:7-7")');
+  await p.waitForSelector('#answer:has-text("1:1-7")');
+  assert.equal(lessonCalls, 1);
   await p.selectOption("#tafsirPassage", "1");
   await p.waitForSelector('#answer:has-text("تعذّر التحميل")');
   await p.click("#tafsirBody button");
-  await p.waitForSelector('#answer:has-text("2:1-1")');
+  await p.waitForSelector('#answer:has-text("2:1-16")');
   assert.equal(
     await p.locator("#tafsirBody a").getAttribute("href"),
     "https://quran.com/ar/2/1/tafsirs/91",
   );
   await click("close");
-  assert.equal(state.tasks[1].ref, "1:7-7");
+  assert.equal(state.tasks[1].ref, "1:1-7");
 
   assert.equal(await p.locator("[data-reminder]").count(), 0);
   const tomorrow = new Date(state.day + "T12:00:00Z");

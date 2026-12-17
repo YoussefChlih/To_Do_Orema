@@ -89,35 +89,75 @@ export async function dailyHadith(gender) {
   if (!text || !/[ء-ي]/.test(text)) throw Error("hadith");
   return { day, number, text, source: "الأربعون النووية" };
 }
+function cleanSource(html) {
+  if (typeof html !== "string") throw Error("source");
+  const text = convert(html, {
+    wordwrap: false,
+    selectors: [
+      { selector: "a", options: { ignoreHref: true } },
+      { selector: "img", format: "skip" },
+    ],
+  }).trim();
+  if (!/[ء-ي]/.test(text)) throw Error("empty");
+  return text;
+}
 export async function tafsir({ id, start, end }) {
-  const parts = [],
-    deadline = AbortSignal.timeout(28000);
-  let next = start;
+  const deadline = AbortSignal.timeout(12000);
+  const parts = Array.from(
+    { length: end - start + 1 },
+    (_, i) => id + ":" + (start + i),
+  );
+  const found = new Map();
+  if (parts.length > 2) {
+    const size = 32,
+      first = Math.floor((start - 1) / size),
+      last = Math.floor((end - 1) / size);
+    await Promise.allSettled(
+      Array.from({ length: last - first + 1 }, async (_, i) => {
+        const page = first + i + 1;
+        const records = await cached("source:" + id + ":" + page, async () => {
+          const data = await json(
+            "https://api.quran.com/api/v4/tafsirs/91/by_chapter/" +
+              id +
+              "?fields=verse_key&per_page=" +
+              size +
+              "&page=" +
+              page,
+            { signal: AbortSignal.timeout(4500) },
+          );
+          if (!data.tafsirs?.length || data.pagination?.current_page !== page)
+            throw Error("page");
+          return data.tafsirs.filter((v) => Number(v.resource_id) === 91);
+        });
+        for (const row of records)
+          if (parts.includes(row.verse_key) && row.text)
+            found.set(row.verse_key, row.text);
+      }),
+    );
+  }
+  // Older API mirrors sometimes omit grouped entries. Resolve only missing keys.
+  const missing = parts.filter((ref) => !found.has(ref));
   async function worker() {
-    while (next <= end) {
-      const n = next++,
-        ref = id + ":" + n;
-      const { tafsir: t } = await json(
-        "https://api.quran.com/api/v4/tafsirs/91/by_ayah/" + ref,
-        { signal: AbortSignal.any([deadline, AbortSignal.timeout(7500)]) },
-      );
-      if (Number(t?.resource_id) !== 91 || !t.verses?.[ref] || !t.text)
-        throw Error("source");
-      const text = convert(t.text, {
-        wordwrap: false,
-        selectors: [
-          { selector: "a", options: { ignoreHref: true } },
-          { selector: "img", format: "skip" },
-        ],
-      }).trim();
-      if (!/[ء-ي]/.test(text)) throw Error("empty");
-      parts[n - start] = text;
+    while (missing.length) {
+      const ref = missing.shift();
+      const text = await cached("verse:" + ref, async () => {
+        const { tafsir: t } = await json(
+          "https://api.quran.com/api/v4/tafsirs/91/by_ayah/" + ref,
+          { signal: AbortSignal.any([deadline, AbortSignal.timeout(6000)]) },
+        );
+        if (Number(t?.resource_id) !== 91 || !t.verses?.[ref] || !t.text)
+          throw Error("source");
+        return t.text;
+      });
+      found.set(ref, text);
     }
   }
   await Promise.all(
-    Array.from({ length: Math.min(5, end - start + 1) }, worker),
+    Array.from({ length: Math.min(5, missing.length) }, worker),
   );
-  return [...new Set(parts)].join("\n\n");
+  return [...new Set(parts.map((ref) => cleanSource(found.get(ref))))].join(
+    "\n\n",
+  );
 }
 // The client sends only a validated passage. Never send user identity or reading history.
 const muhammad38 = {

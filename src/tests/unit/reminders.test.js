@@ -1,11 +1,6 @@
+import { parsePassage } from "../../passage.js";
 import { it, expect, vi } from "vitest";
-import {
-  needsQuranFont,
-  localDay,
-  windows,
-  splitQuarter,
-  reconcile,
-} from "../../reminders.js";
+import { localDay, windows, splitQuarter, reconcile } from "../../reminders.js";
 import { quarter } from "../../../api/daily.js";
 import { readFileSync } from "node:fs";
 const adhkar = JSON.parse(readFileSync("public/data/adhkar.json", "utf8"));
@@ -101,10 +96,35 @@ it("uses the requested Uthmani quarter and falls back on network error", async (
   }
 });
 
-it("preserves marks and rejects gaps rather than logging unread ayahs", () => {
-  expect(needsQuranFont("ٱلرَّحْمَـٰنِ")).toBe(false);
-  expect(needsQuranFont("الٓمٓ")).toBe(true);
-  expect(needsQuranFont("هُدًى ۖ")).toBe(true);
+it("rejects gaps rather than logging unread ayahs", () => {
   const verses = [1, 3, 4, 5].map((a) => ({ s: 1, a, text: "اختبار" }));
   expect(() => splitQuarter(verses, 1)).toThrow();
+});
+
+it("covers all 480 Warsh divisions, with complete verse numbering and valid tafsir ranges", () => {
+  let surah = 1,
+    ayah = 0,
+    completed = 0;
+  for (let i = 1; i <= 60; i++) {
+    const { parts } = JSON.parse(
+      readFileSync("public/data/warsh-v3/" + i + ".json", "utf8"),
+    );
+    expect(parts).toHaveLength(8);
+    for (const group of parts.flat()) {
+      expect(parsePassage(group.ref).id).toBe(group.s);
+      if (group.s !== surah) {
+        expect(group.s).toBe(++surah);
+        ayah = 0;
+      }
+      for (const line of group.lines) {
+        if (!line.a) continue;
+        if (line.a !== ayah + 1) throw Error(group.ref);
+        if (!line.continues) {
+          ayah++;
+          completed++;
+        }
+      }
+    }
+  }
+  expect([surah, ayah, completed]).toEqual([114, 6, 6214]);
 });

@@ -345,6 +345,9 @@ try {
     "utf8",
   );
   await db.exec(clockMigration);
+  await db.exec(
+    readFileSync("supabase/migrations/013_profile_week.sql", "utf8"),
+  );
   await db.exec(clockMigration);
   for (const date of ["2026-02-22", "2026-12-16"]) {
     const result = await db.query(
@@ -385,11 +388,19 @@ try {
   const activeTask = (await rpc()).tasks.find((t) => !t.reading);
   await rpc("check", { id: activeTask.id, done: true });
   const points = (await totals()).total;
+  const historyWeek = (await totals()).week;
+  assert.equal(historyWeek.length, 7);
+  assert.deepEqual(historyWeek.at(-1), { date: "2030-01-01", points: 10 });
   await simulate("01:00");
   await as(3);
   assert.equal((await rpc()).day, "2030-01-02");
   assert((await rpc()).tasks.every((t) => !t.done));
   assert.equal((await totals()).total, points);
+  assert.deepEqual((await totals()).week.at(-1), {
+    date: "2030-01-02",
+    points: 0,
+  });
+  assert.equal((await totals()).week.at(-2).points, 10);
   await as(1);
   assert.equal(
     (await db.query("select public.ranking_history('2030-01-01') x")).rows[0]

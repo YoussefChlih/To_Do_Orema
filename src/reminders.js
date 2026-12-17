@@ -51,13 +51,6 @@ export function reconcile(state) {
   }
   return state;
 }
-// Bouazzi lacks Quranic annotation glyphs and crowds stacked signs such as madd.
-// Keep the entire verse in one shaping font without changing its source text.
-export function needsQuranFont(text) {
-  return /[^\s\u060c\u061b\u061f\u0621-\u063a\u0640-\u0652\u0660-\u066a\u066d-\u0671]/u.test(
-    text,
-  );
-}
 export function splitQuarter(verses, index) {
   if (
     !Number.isInteger(index) ||
@@ -95,6 +88,38 @@ export function splitQuarter(verses, index) {
     g.lines.push({ text, a });
   }
   return groups.map((g) => ({ ...g, ref: g.s + ":" + g.start + "-" + g.end }));
+}
+const volumes = new Map();
+export async function loadWarsh(index) {
+  if (!Number.isInteger(index) || index < 1 || index > 480)
+    throw Error("index");
+  const hizb = Math.ceil(index / 8);
+  if (!volumes.has(hizb)) {
+    const job = Promise.all([
+      fetch("/data/warsh-v3/" + hizb + ".json", {
+        signal: AbortSignal.timeout(8000),
+      }).then((r) => {
+        if (!r.ok) throw Error("volume");
+        return r.json();
+      }),
+      document.fonts.load("28px Warsh").then((fonts) => {
+        if (!fonts.length) throw Error("font");
+      }),
+    ]).catch((e) => {
+      volumes.delete(hizb);
+      throw e;
+    });
+    volumes.set(hizb, job);
+    if (volumes.size > 3) volumes.delete(volumes.keys().next().value);
+  }
+  const [{ basmala, parts }] = await volumes.get(hizb);
+  const groups = parts[(index - 1) % 8];
+  if (
+    !groups?.length ||
+    groups.some((g) => !g.lines?.length || parsePassage(g.ref).id !== g.s)
+  )
+    throw Error("volume");
+  return { groups, basmala };
 }
 let adhkar;
 async function loadAdhkar() {
@@ -142,48 +167,33 @@ export function reader(
       let refs;
       if (q) {
         root.classList.add("maghribi");
-        root.classList.toggle(
-          "amiri",
-          localStorage.getItem("orema-quran-font") === "amiri",
-        );
         const index = state.eighth_index;
-        const groups = splitQuarter(
-          await api(null, Math.ceil(index / 2)),
-          index,
-        );
+        const { groups, basmala } = await loadWarsh(index);
+        if (!root.isConnected || !dialog.open) return;
         refs = groups.map((g) => g.ref);
         root.innerHTML =
-          "<small>الثمن التقريبي " +
-          index +
-          " من 480 · بحسب عدد الآيات</small><button type='button' class='scriptToggle' aria-pressed='false'>توحيد الخط بالأميري</button>" +
+          `<small>ورش عن نافع · الحزب ${Math.ceil(index / 8)} · الثمن ${((index - 1) % 8) + 1} من 8</small>
+        <div class="textSize"><button type="button" aria-label="تصغير الخط">−</button><span>حجم الخط</span><button type="button" aria-label="تكبير الخط">+</button></div>` +
           groups
             .map(
               (g) =>
-                "<h3>سورة " +
-                chapters[g.s - 1][0] +
-                "</h3><p>" +
-                g.lines
-                  .map(
-                    (v) =>
-                      `<span class="ayah${needsQuranFont(v.text) ? " quranMarks" : ""}" lang="ar">${escape(v.text)}</span>\u00a0<bdi dir="ltr">${v.a}</bdi>`,
-                  )
-                  .join(" ") +
-                "</p>",
+                `<h3>سورة ${chapters[g.s - 1][0]}</h3>${g.basmala ? `<p class="basmala">${escape(basmala)}</p>` : ""}<p lang="ar">${g.lines.map((v) => `<span class="ayah${!v.a ? " basmala" : ""}">${escape(v.text)}</span>${v.a && !v.continues ? `\u00a0<bdi dir="ltr">${v.a}</bdi>` : ""}`).join(" ")}</p>`,
             )
-            .join("");
-        const toggle = root.querySelector(".scriptToggle");
-        toggle.setAttribute(
-          "aria-pressed",
-          String(root.classList.contains("amiri")),
-        );
-        toggle.onclick = () => {
-          const amiri = root.classList.toggle("amiri");
-          toggle.setAttribute("aria-pressed", String(amiri));
-          localStorage.setItem(
-            "orema-quran-font",
-            amiri ? "amiri" : "maghribi",
-          );
-        };
+            .join("") +
+          "<small>مصحف المدينة النبوية برواية ورش · مجمع الملك فهد. تُعرض الفوائد بحسب ترقيم الآيات المقابلة في تفسير السعدي.</small>";
+        let size = Number(localStorage.getItem("orema-warsh-size")) || 28;
+        const buttons = root.querySelectorAll(".textSize button");
+        function resize(change) {
+          size = Math.max(22, Math.min(42, size + change));
+          root.style.setProperty("--reader-size", size + "px");
+          buttons[0].disabled = size <= 22;
+          buttons[1].disabled = size >= 42;
+          if (change) localStorage.setItem("orema-warsh-size", size);
+        }
+        resize(0);
+        buttons[0].onclick = () => resize(-2);
+        buttons[1].onclick = () => resize(2);
+        api(refs[0]).catch(() => {});
       } else {
         const list = (await loadAdhkar())[type];
         root.innerHTML = list
@@ -251,6 +261,7 @@ function choices(options, task, type, card) {
     '<button type="button">نعم</button><button type="button">لا</button>';
   card.append(buttons);
   const [yes, no] = buttons.children;
+  if (type === "quran") loadWarsh(options.state.eighth_index).catch(() => {});
   yes.onclick = () => (type === "quran" ? options.reading(task) : finish(yes));
   no.onclick = show;
 }

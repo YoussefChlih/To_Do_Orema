@@ -6,6 +6,18 @@ export default defineConfig(({ mode }) => {
   if (!url?.startsWith("https://") || !key?.startsWith("sb_publishable_"))
     throw Error("Configuration Supabase manquante");
   return {
+    // Keep the Supabase SDK in a stable browser-cached chunk across UI releases.
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: "supabase", test: /node_modules[\\/]@supabase[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     plugins: [
       {
         name: "orema-local",

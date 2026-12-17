@@ -1,15 +1,3 @@
-dialog:has(.personalReport) {
-  width: min(94%, 490px);
-  padding: 0 18px 16px;
-}
-dialog:has(.personalReport) > .line {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--surface);
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
-}
 .personalReport {
   font-size: 0.9rem;
   line-height: 1.65;
@@ -35,7 +23,6 @@ dialog:has(.personalReport) > .line {
 .personalReport b {
   color: var(--ink);
 }
-.profileHeading,
 .taskOverview,
 .focusHead,
 .periodTotal,
@@ -44,56 +31,6 @@ dialog:has(.personalReport) > .line {
   align-items: center;
   gap: 10px;
   justify-content: space-between;
-}
-.profileHeading {
-  padding: 14px 0;
-}
-.profileHeading span {
-  padding: 4px 11px;
-  background: var(--surface-secondary);
-  border-radius: 14px;
-  flex: none;
-  font-size: 0.8rem;
-}
-.profileHeading small {
-  display: block;
-  text-align: right;
-}
-.taskOverview {
-  justify-content: start;
-  background: var(--tint);
-  padding: 14px;
-  border-radius: 18px;
-  gap: 16px;
-}
-.taskOverview p {
-  margin: 0;
-}
-.dailyRing {
-  width: 76px;
-  aspect-ratio: 1;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  position: relative;
-}
-.dailyRing canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.dailyRing bdi {
-  display: grid;
-  place-items: center;
-  width: 76%;
-  height: 76%;
-  border-radius: 50%;
-  font-size: 1.1rem;
-  font-weight: 800;
-  background: var(--surface);
-  color: var(--ink);
 }
 .profileGrid {
   display: grid;
@@ -158,136 +95,16 @@ dialog:has(.personalReport) > .line {
   padding: 16px;
   border-radius: 14px;
 }
-@media (max-width: 385px) {
-  dialog:has(.personalReport) {
-    padding-inline: 12px;
-  }
-  .profileGrid small {
-    font-size: 0.7rem;
-  }
-  .profileGrid b {
-    font-size: 0.86rem;
-  }
-  .taskOverview {
-    padding: 10px;
-    gap: 10px;
-  }
-  .dailyRing {
-    width: 64px;
-  }
-  .focusHead button {
-    padding-inline: 8px;
-  }
-}
 .focusCanvas {
   position: relative;
   height: 184px;
   width: 100%;
   margin: 12px 0;
 }
-.profileSwitch {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 4px;
-  background: var(--surface-secondary);
-  border-radius: 16px;
-  gap: 3px;
-  margin-bottom: 16px;
-}
-.profileSwitch button {
-  padding: 4px;
-  font-size: 0.9rem;
-  min-height: 44px;
-}
-.profileSwitch [aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 2px 5px #0001;
-}
-#accountPanel small {
-  margin-top: 12px;
-}
-#accountPanel bdi {
-  user-select: all;
-}
-#accountPanel .wide:last-child {
-  margin: 20px 0 6px;
-}
-.personalReport summary:focus-visible,
-.profileSwitch button:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-.personalReport details + details,
-.personalReport .history {
-  border-top: 1px solid var(--border);
-}
-.levelCard,
 .recap {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.levelCard {
-  padding: 12px 0;
-  border-top: 1px solid var(--border);
-}
-.levelCard > div:last-child {
-  flex: 1;
-}
-.levelCard h3 {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-}
-.levelCard bdi {
-  font-size: 0.9rem;
-  color: var(--ink);
-}
-.levelCard progress {
-  display: block;
-  accent-color: var(--ink);
-  width: 100%;
-  height: 9px;
-  margin: 5px 0;
-  border: 0;
-  border-radius: 12px;
-  background: var(--surface-secondary);
-  overflow: hidden;
-}
-.levelCard progress::-webkit-progress-bar {
-  background: var(--surface-secondary);
-}
-.levelCard progress::-webkit-progress-value {
-  background: var(--ink);
-  border-radius: 12px;
-}
-.crest svg {
-  width: 56px;
-  height: 56px;
-}
-.medals {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  text-align: center;
-  gap: 6px;
-  margin: 2px 0 8px;
-}
-.medals svg {
-  display: block;
-  width: 48px;
-  height: 48px;
-  margin: 0 auto 3px;
-}
-.medals .locked svg {
-  filter: grayscale(1);
-  opacity: 0.6;
-}
-.medals .locked b {
-  color: var(--text-secondary);
-}
-.recap {
   width: 100%;
   justify-content: flex-start;
   text-align: start;
@@ -298,7 +115,8 @@ dialog:has(.personalReport) > .line {
   background: radial-gradient(circle at 0 100%, var(--glow), var(--scene) 80%);
   font-size: 1rem;
 }
-.recap i svg {
+.recap i {
+  flex: none;
   width: 52px;
   height: 52px;
 }
@@ -323,11 +141,39 @@ dialog:has(.personalReport) > .line {
     gap: 9px;
     padding: 12px;
   }
-  .medals b {
-    font-size: 0.8rem;
-  }
-  .crest svg {
-    width: 46px;
-    height: 46px;
-  }
+}
+
+#journal fieldset {
+  border: 0;
+  margin: 12px 0;
+  padding: 0;
+}
+.mood {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.mood label {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 0;
+  text-align: center;
+  cursor: pointer;
+}
+.mood input {
+  position: absolute;
+  opacity: 0;
+  min-height: 0;
+  width: 1px;
+}
+.mood label:has(:checked) {
+  background: var(--ink);
+  color: var(--surface);
+}
+.mood label:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+#checkinSlot .eveningCard {
+  margin: 12px 0;
 }

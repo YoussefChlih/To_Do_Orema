@@ -132,27 +132,44 @@
   font-display: swap;
 }
 @font-face {
-  font-family: AmiriQuran;
-  src: url("/AmiriQuran-Regular.ttf") format("truetype");
-  font-display: swap;
+  font-family: Warsh;
+  src: url("/UthmanicWarsh-v-3.0.ttf") format("truetype");
+  font-display: block;
 }
-.reader.maghribi p,
 .reader.maghribi h3 {
   font:
-    normal 1.65rem/2.3 Bouazzi,
-    AmiriQuran,
+    normal 1.65rem/2 Bouazzi,
     serif;
-  text-align: center;
 }
 .reader.maghribi p {
+  font: normal var(--reader-size, 28px)/2.05 Warsh;
+  letter-spacing: normal;
+  word-spacing: normal;
   text-align: start;
   overflow-wrap: normal;
   font-synthesis: none;
-  line-height: 2.4;
 }
-.maghribi.amiri .ayah,
-.maghribi .quranMarks {
-  font-family: AmiriQuran, serif;
+.maghribi .basmala,
+.reader.maghribi p.basmala {
+  display: block;
+  text-align: center;
+}
+.textSize {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 10px 0;
+}
+.textSize button {
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 1.3rem;
+  min-width: 44px;
+}
+.textSize button:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 .maghribi bdi {
   font:
@@ -175,15 +192,6 @@
   margin-top: 14px;
   border-block: 1px solid var(--border);
   background: var(--tint);
-}
-.scriptToggle {
-  margin: 8px auto;
-  color: var(--ink);
-  border: 1px solid var(--border);
-}
-.scriptToggle[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--surface);
 }
 .taskPrompt {
   margin: 14px 0 0;
