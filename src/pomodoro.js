@@ -153,6 +153,10 @@ setInterval(() => {
     tick();
 }, 500);
 document.addEventListener("visibilitychange", tick);
+// Keep other tabs from renewing a session that was paused or reset elsewhere.
+window.addEventListener("storage", (event) => {
+  if (key && event.key === key) bindTimer(key.slice("orema-focus-".length));
+});
 const illustration = `<svg class="mascot" aria-hidden="true" viewBox="0 0 200 92">
 <g class="kitty" stroke="#793c56" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
 <path d="M48 79Q39 62 50 45L50 14Q54 9 80 28Q101 23 121 28L145 12Q151 11 149 45Q162 66 151 80Z" fill="#fff6eb"/>

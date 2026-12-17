@@ -52,7 +52,7 @@ Reminders follow the **device's local time**. A member travelling outside Morocc
 | 06:00–08:59 | Morning adhkar prompt if unfinished |
 | 18:00–23:59 | Evening adhkar prompt if unfinished |
 | From 19:00 | Daily recap with progress and rewards |
-| From 22:00 | Member check-in about the day and the app |
+| 20:00–22:59 | Daily member check-in popup if no feedback has been sent |
 | 23:00–23:59 | Quran catch-up prompt if the daily reading is still incomplete |
 
 ### Roles and privacy
@@ -108,11 +108,11 @@ Open [localhost on port 4174](http://127.0.0.1:4174/) or use the URL printed in 
 1. Place the private SQL files in `supabase/migrations/`. Keep them out of Git.
 2. On an empty project, run `001_orema.sql` once. Never rerun it on an existing database.
 3. Create and confirm the owner account and verify that its profile exists. Check that the owner email configured in the private scripts matches this account before applying `002_daily.sql`.
-4. Apply the remaining migrations in numeric order through `013_profile_week.sql`. For an existing project, check its migration history first and apply only pending files.
+4. Apply the remaining migrations in numeric order through `014_focus_feedback.sql`. For an existing project, check its migration history first and apply only pending files.
 5. Keep `orema_private` outside the schemas exposed by the Supabase Data API. The app uses database functions to access protected records.
 6. Configure the Supabase Auth site URL and allowed redirects for your local and deployed origins. Enable Google sign-in if you plan to offer it alongside email and password.
 
-Migration `013_profile_week.sql` adds seven days of task points to `my_task_stats`. Older installations may show focus minutes in the weekly chart instead.
+Apply `014_focus_feedback.sql` before deploying this version. It adds the personal inbox and daily feedback check, and keeps focus sessions visible until their deadline even if a browser suspends the tab.
 
 </details>
 

@@ -373,6 +373,54 @@ try {
   );
   await as(2);
   assert.equal((await study(2)).length, 1);
+  await db.exec("reset role");
+  const upgrade = readFileSync(
+    "supabase/migrations/014_focus_feedback.sql",
+    "utf8",
+  );
+  await db.exec(upgrade);
+  await db.exec(upgrade);
+  const personalRows = async (n) =>
+    (await db.query("select public.my_feedback($1) x", [id(n)])).rows[0].x;
+  const hasSent = async (n) =>
+    (
+      await db.query(
+        "select public.feedback_sent_today($1,now()-interval '1 hour',now()+interval '1 hour') x",
+        [id(n)],
+      )
+    ).rows[0].x;
+  await db.exec("set role anon");
+  await assert.rejects(personalRows(2));
+  await as(3);
+  assert(await hasSent(3));
+  assert(
+    (await personalRows(3)).some((x) =>
+      x.replies.some((r) => r.body === "my follow-up"),
+    ),
+  );
+  await study(3, "ping", 1200);
+  await db.exec(
+    "reset role;update orema_private.study_presence set seen=now()-interval '5 minutes'",
+  );
+  await as(4);
+  assert((await study(4)).some((x) => !x.mine && x.focusing));
+  await assert.rejects(personalRows(3));
+  await assert.rejects(hasSent(3));
+  await assert.rejects(thread(false));
+  await assert.rejects(box());
+  await assert.rejects(comment(1, "blocked"));
+  await assert.rejects(db.query("select * from orema_private.feedback"));
+  assert((await personalRows(4)).every((x) => x.sender === id(4)));
+  assert(!JSON.stringify(await personalRows(4)).includes("my follow-up"));
+  await as(1);
+  await thread(false, 1, "staff reply");
+  await as(3);
+  assert((await personalRows(3)).some((x) => x.answer === "staff reply"));
+  await db.exec(
+    "reset role;update orema_private.study_presence set focus_until=now()-interval '1 second',seen=now()-interval '5 minutes'",
+  );
+  await as(4);
+  assert.equal((await study(4)).length, 1);
   // Advance only the isolated database clock. Production keeps the real time.
   const simulate = async (time) => {
     await db.exec(
