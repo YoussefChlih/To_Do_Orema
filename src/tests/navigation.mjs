@@ -46,6 +46,7 @@ try {
     });
   }
 
+  let deletedThread = false;
   let legacy = false,
     alreadySent = true;
   const comments = [];
@@ -193,6 +194,7 @@ try {
     }
     const personalView = r.request().url().endsWith("/my_feedback");
     if (personalView || r.request().url().endsWith("/feedback_thread")) {
+      if (deletedThread && !personalView) return r.fulfill({ json: [] });
       const args = r.request().postDataJSON();
       if (personalView) {
         assert.equal(args.expected, profile.id);
@@ -227,6 +229,12 @@ try {
             : []),
         ],
       });
+    }
+    if (r.request().url().endsWith("/delete_feedback")) {
+      assert.equal(state.role, "superadmin");
+      assert.equal(r.request().postDataJSON().target, "1");
+      deletedThread = true;
+      return r.fulfill({ json: true });
     }
     if (r.request().url().endsWith("/feedback_box")) {
       const body = r.request().postDataJSON();
@@ -371,9 +379,21 @@ try {
   await click("tasks");
   await refreshStarted;
   await started.promise;
+  const saveGate = Promise.withResolvers();
+  await p.route(
+    "**/rest/v1/rpc/daily_local",
+    async (r) => {
+      await saveGate.promise;
+      await r.fallback();
+    },
+    { times: 1 },
+  );
   await click("task-1");
-  await p.waitForSelector(".done");
+  await p.waitForSelector('.done button[aria-busy="true"]');
+  assert.equal(state.tasks[0].done, false);
+  saveGate.resolve();
   release.resolve();
+  await p.waitForSelector("main:not([aria-busy])");
   assert(await untouched.evaluate((node) => node.isConnected));
   assert.equal(
     await p
@@ -582,6 +602,8 @@ try {
   await p.waitForSelector("main:not([aria-busy])");
   await click("admin");
   await click("inbox");
+  await p.waitForSelector("[data-thread]");
+  assert.equal(await p.locator("[data-act=removeFeedback-1]").count(), 0);
   await click("respond-1");
   await p.fill(".reply textarea", "رد المشرف");
   await p.click(".reply .primary");
@@ -625,6 +647,16 @@ try {
   await p.click(".reply .primary");
   await p.waitForSelector('.answer:has-text("شكرا لك")');
   await p.waitForSelector('#box:has-text("تمت المعالجة")');
+  p.once("dialog", (d) => d.dismiss());
+  await click("removeFeedback-1");
+  assert.equal(await p.locator("[data-thread]").count(), 1);
+  p.once("dialog", (d) => d.accept());
+  const removed = p.waitForResponse((r) =>
+    r.url().endsWith("/delete_feedback"),
+  );
+  await click("removeFeedback-1");
+  await removed;
+  await p.waitForSelector('#box:has-text("لا توجد ملاحظات هنا")');
   await click("close");
   assert.equal(replies.length, 2);
   await click("add");

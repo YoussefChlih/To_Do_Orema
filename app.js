@@ -425,10 +425,28 @@ async function fetchQuote() {
   const day = data.day,
     version = epoch;
   try {
-    const next = await api();
+    const cacheKey =
+      "orema-quote-" + account + "-" + user.user_metadata?.gender;
+    let cached;
+    try {
+      cached = JSON.parse(sessionStorage.getItem(cacheKey));
+    } catch {}
+    const hit =
+      cached?.day === quoteDay &&
+      typeof cached.value?.text === "string" &&
+      Number.isInteger(cached.value.number);
+    const next = hit ? cached.value : await api();
     if (sequence !== quoteRequest || version !== epoch || data?.day !== day)
       return;
     hadith = next;
+    if (!hit) {
+      try {
+        sessionStorage.setItem(
+          cacheKey,
+          JSON.stringify({ day: quoteDay, value: next }),
+        );
+      } catch {}
+    }
   } catch {
     if (sequence !== quoteRequest || version !== epoch || data?.day !== day)
       return;
@@ -713,6 +731,7 @@ function feedbackCard(m) {
  ${m.done ? "<small>تمت المعالجة</small>" : personal ? "<small>قيد المراجعة</small>" : ""}
  ${canComment ? btn("comment-" + m.id, "إضافة تعليق", "message-square", "wide") : canReply ? btn("respond-" + m.id, replies.length ? "إضافة ردّ آخر" : "ردّ برسالة", "message-square", "wide response") : ""}
  ${form}
+ ${owner() && !personal ? btn("removeFeedback-" + m.id, "حذف الملاحظة", "trash-2", "link") : ""}
  ${!personal && !m.done ? btn("resolve-" + m.id, "تحديد كمعالَجة", "check", "link") : ""}</article>`;
 }
 async function inbox(before = null, mine = false, resolve = null) {
@@ -1034,6 +1053,38 @@ document.addEventListener("click", async (e) => {
   if (a === "activity") return activityReport();
   if (a === "inbox") return inbox();
   if (a === "older") return inbox(+id, personal);
+  if (a === "removeFeedback" && owner() && !personal) {
+    if (
+      !window.confirm(
+        "حذف هذه الملاحظة وكل التعليقات والردود المرتبطة بها نهائيًا؟ لا يمكن التراجع عن الحذف.",
+      )
+    )
+      return;
+    const version = inboxVersion,
+      session = epoch;
+    button.disabled = true;
+    try {
+      const deleted = await unwrap(db.rpc("delete_feedback", { target: id }));
+      if (
+        version !== inboxVersion ||
+        epoch !== session ||
+        !button.isConnected ||
+        !modal.open
+      )
+        return;
+      button.closest("[data-thread]").remove();
+      if (!$("#box [data-thread]")) await inbox();
+      if (epoch === session)
+        toast(deleted ? "تم حذف الملاحظة وردودها" : "الملاحظة غير موجودة");
+    } catch {
+      if (button.isConnected) {
+        button.disabled = false;
+        modal.querySelector(".error").textContent =
+          "تعذّر حذف الملاحظة. تحقّق من صلاحياتك وحاول مجددًا.";
+      }
+    }
+    return;
+  }
   if (a === "resolve") return inbox(cursor, false, +id);
   if (a === "resumeTasks") {
     modal.close();
@@ -1114,11 +1165,22 @@ document.addEventListener("click", async (e) => {
   if (a === "task" && rollover()) return sync();
   if (a === "task") {
     if (askReading(readerOptions(), t)) return;
+    // Show the tap immediately. The server remains authoritative for points.
+    const wrapper = button.closest(".row");
+    const mark = button.querySelector(".circle");
+    function preview(done) {
+      wrapper.classList.toggle("done", done);
+      button.setAttribute("aria-checked", String(done));
+      mark.innerHTML = done ? icon("check") : "";
+    }
     button.setAttribute("aria-busy", "true");
+    preview(!t.done);
     try {
       if ((await sync("check", { id: t.id, done: !t.done })) && !modal.open)
         $('button[data-act="' + action + '"]')?.focus({ preventScroll: true });
     } finally {
+      if (button.isConnected)
+        preview(data?.tasks.find((x) => x.id === t.id)?.done ?? t.done);
       button.removeAttribute("aria-busy");
     }
     return;

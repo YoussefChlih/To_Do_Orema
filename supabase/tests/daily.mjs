@@ -455,6 +455,82 @@ try {
       .x[0].points,
     10,
   );
+  await db.exec("reset role");
+  await db.exec(
+    readFileSync("supabase/migrations/015_feedback_delete.sql", "utf8"),
+  );
+  const removeFeedback = async () =>
+    (await db.query("select public.delete_feedback(1) ok")).rows[0].ok;
+  await db.exec("set role anon");
+  await assert.rejects(removeFeedback());
+  for (const n of [2, 3, 4]) {
+    await as(n);
+    await assert.rejects(removeFeedback(), (e) => e.code === "42501");
+  }
+  await as(1);
+  const initial = await thread(false);
+  assert.equal(await removeFeedback(), true);
+  assert.equal(await removeFeedback(), false);
+  assert.deepEqual(
+    await thread(false),
+    initial.filter((r) => r.id !== 1),
+  );
+  await as(3);
+  assert(!(await personalRows(3)).some((r) => r.id === 1));
+  await db.exec("reset role");
+  const cleanup = readFileSync(
+    "supabase/maintenance/review_legacy.sql",
+    "utf8",
+  );
+  await db.exec(cleanup);
+  await db.exec(
+    "select * from public.tasks;insert into public.daily_reviews(user_id) select id from public.profiles limit 1",
+  );
+  const applyCleanup = cleanup.replace(
+    "constant boolean := false",
+    "constant boolean := true",
+  );
+  await db.exec(applyCleanup);
+  await db.exec(applyCleanup);
+  assert.equal(
+    (await db.query("select to_regclass('public.tasks') x")).rows[0].x,
+    null,
+  );
+  assert.equal(
+    (await db.query("select * from public.daily_reviews")).rows.length,
+    1,
+  );
+  await db.exec(
+    "select * from public.channels;select * from public.preferences",
+  );
+  await as(1);
+  assert.equal((await thread(false)).length, initial.length - 1);
+  await as(3);
+  assert((await rpc()).tasks.length);
+  // Verify signup and a populated ranking after retiring legacy tables.
+  await db.exec("reset role");
+  for (let n = 5; n <= 27; n++) {
+    await db.query("insert into auth.users values($1,'{}',$2,now())", [
+      "00000000-0000-4000-8000-" + String(n).padStart(12, "0"),
+      n + "@test.invalid",
+    ]);
+  }
+  await db.exec(
+    "insert into orema_private.checks(day,person,task) select orema_private.score_day(now()),id," +
+      Number(activeTask.id) +
+      " from public.profiles on conflict do nothing",
+  );
+  await as(1);
+  const started = performance.now();
+  const populated = await rpc();
+  console.log(
+    "Local daily_app with 27 accounts (ms)",
+    Math.round(performance.now() - started),
+  );
+  assert.equal(populated.people.length, 26);
+  assert.equal(populated.board.length, 27);
+  await as(3);
+  assert.equal((await rpc()).board.length, 26);
   console.log("Daily permissions, privacy, scoring and admin tests OK");
 } finally {
   await db.close();
