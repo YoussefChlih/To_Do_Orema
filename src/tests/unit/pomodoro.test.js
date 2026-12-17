@@ -30,6 +30,7 @@ it("schedules an audible sequence for completion, cancelling it on pause", async
         });
     },
   };
+  vi.stubGlobal("window", new EventTarget());
   vi.stubGlobal("document", {
     addEventListener() {},
     querySelector: () => node,
@@ -68,6 +69,7 @@ it("schedules an audible sequence for completion, cancelling it on pause", async
     expect(stops.filter((t) => t === undefined)).toHaveLength(8);
     click();
     expect(starts[8]).toBe(1490);
+    document.hidden = true;
     vi.advanceTimersByTime(1490000);
     expect(starts).toHaveLength(16);
     expect(

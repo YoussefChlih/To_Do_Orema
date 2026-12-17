@@ -717,7 +717,8 @@ function feedbackCard(m) {
 }
 async function inbox(before = null, mine = false, resolve = null) {
   if (!mine && !staff()) return;
-  const version = ++inboxVersion;
+  const version = ++inboxVersion,
+    expected = account;
   cursor = before;
   personal = mine;
   open(
@@ -729,10 +730,15 @@ async function inbox(before = null, mine = false, resolve = null) {
   try {
     if (resolve) await unwrap(db.rpc("feedback_box", { resolve_id: resolve }));
     const items = await unwrap(
-      db.rpc("feedback_thread", { mine, before_id: before }),
+      mine
+        ? db.rpc("my_feedback", { expected, before_id: before })
+        : db.rpc("feedback_thread", { mine: false, before_id: before }),
     );
     if (!el.isConnected || !modal.open || version !== inboxVersion) return;
-    const visible = mine ? items.filter((m) => m.own === true) : items;
+    if (expected !== account || (!mine && !staff())) return;
+    const visible = mine
+      ? items.filter((m) => m.own === true && m.sender === expected)
+      : items;
     el.innerHTML =
       (visible.map(feedbackCard).join("") || "<p>لا توجد ملاحظات هنا.</p>") +
       (items.length === 20
@@ -1092,7 +1098,17 @@ document.addEventListener("click", async (e) => {
       render();
     }
     window.scrollTo(0, 0);
-    if (page === "focus") return;
+    if (page === "focus") {
+      const key = "orema-dua-" + account;
+      if (localStorage.getItem(key) !== localDay()) {
+        $("#timer h1").insertAdjacentHTML(
+          "afterend",
+          '<div class="studyDua" role="status"><strong>﴿رَبِّ زِدْنِي عِلْمًا﴾</strong> <small>سورة طه · 114</small></div>',
+        );
+        localStorage.setItem(key, localDay());
+      }
+      return;
+    }
     return sync();
   }
   if (a === "task" && rollover()) return sync();
@@ -1248,6 +1264,7 @@ document.addEventListener("submit", async (e) => {
       try {
         await unwrap(db.rpc("feedback_box", { message: values.body.trim() }));
         if (version !== epoch) return;
+        localStorage.setItem(key + "-sent", localDay());
         if (isJournal) {
           localStorage.setItem(key, f.dataset.day);
           displayCheckIn();
@@ -1396,7 +1413,8 @@ function checkinKey() {
 function canCheckIn() {
   return (
     canWriteJournal() &&
-    new Date().getHours() >= 22 &&
+    new Date().getHours() >= 20 &&
+    new Date().getHours() < 23 &&
     localStorage.getItem(checkinKey() + "-later") !== localDay()
   );
 }
@@ -1428,11 +1446,53 @@ function eveningRecap() {
     else recapFocus(target);
   }
 }
+let checkingDay = false;
+async function remindMember() {
+  const eligible = () =>
+    canCheckIn() &&
+    !modal.open &&
+    !document.hidden &&
+    !$("#timer.running") &&
+    !document.activeElement?.matches("input, textarea, [contenteditable]") &&
+    localStorage.getItem(checkinKey() + "-prompt") !== localDay() &&
+    localStorage.getItem(checkinKey() + "-sent") !== localDay();
+  if (checkingDay || !eligible()) return;
+  const version = epoch,
+    day = localDay(),
+    start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  checkingDay = true;
+  try {
+    const sent = await unwrap(
+      db.rpc("feedback_sent_today", {
+        expected: account,
+        day_start: start.toISOString(),
+        day_end: end.toISOString(),
+      }),
+    );
+    if (version !== epoch || day !== localDay()) return;
+    if (sent === true) {
+      localStorage.setItem(checkinKey() + "-sent", day);
+      $("#checkinSlot")?.replaceChildren();
+    }
+    if (sent !== false || !eligible()) return;
+    journal();
+    localStorage.setItem(checkinKey() + "-prompt", day);
+  } catch {
+    // Retry on the next minute without interrupting the current screen.
+  } finally {
+    checkingDay = false;
+  }
+}
 function displayCheckIn() {
+  remindMember();
   eveningRecap();
   const host = $("#checkinSlot");
   if (!host) return;
-  const visible = canCheckIn();
+  const visible =
+    canCheckIn() && localStorage.getItem(checkinKey() + "-sent") !== localDay();
   if (visible === !!host.firstElementChild) return;
   host.innerHTML = visible
     ? `<article class="eveningCard"><strong>كيف كان يومك؟</strong><p>ما الذي أسعدك اليوم؟ كيف يمكننا تحسين التطبيق؟</p><div><button class="primary" data-act="journal">شاركنا يومك</button><button class="link" data-act="skipJournal">لاحقًا</button></div></article>`
@@ -1480,7 +1540,7 @@ function refreshDay() {
     sync();
     return;
   }
-  if (!document.hidden && (page === "tasks" || modal.open)) displayCheckIn();
+  if (!document.hidden) displayCheckIn();
   if (
     !document.hidden &&
     data &&

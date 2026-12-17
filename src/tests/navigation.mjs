@@ -46,7 +46,8 @@ try {
     });
   }
 
-  let legacy = false;
+  let legacy = false,
+    alreadySent = true;
   const comments = [];
   const errors = [];
   p.on("pageerror", (e) => {
@@ -186,8 +187,17 @@ try {
               })),
         },
       });
-    if (r.request().url().endsWith("/feedback_thread")) {
+    if (r.request().url().endsWith("/feedback_sent_today")) {
+      assert.equal(r.request().postDataJSON().expected, profile.id);
+      return r.fulfill({ json: alreadySent });
+    }
+    const personalView = r.request().url().endsWith("/my_feedback");
+    if (personalView || r.request().url().endsWith("/feedback_thread")) {
       const args = r.request().postDataJSON();
+      if (personalView) {
+        assert.equal(args.expected, profile.id);
+        args.mine = true;
+      }
       if (args.reply) {
         assert.equal(args.mine, false);
         assert.equal(args.target, 1);
@@ -198,6 +208,7 @@ try {
           {
             id: 1,
             own: args.mine,
+            sender: profile.id,
             name: "سلمى",
             sent: new Date().toISOString(),
             body: "اقتراح",
@@ -212,7 +223,7 @@ try {
             done: true,
           },
           ...(args.mine
-            ? [{ id: 2, own: false, body: "foreign-comment" }]
+            ? [{ id: 2, own: true, sender: "another", body: "foreign-comment" }]
             : []),
         ],
       });
@@ -471,6 +482,10 @@ try {
   assert.equal(await p.locator(".response").count(), 0);
   await click("close");
   await click("focus");
+  assert.match(await p.innerText(".studyDua"), /114/);
+  await click("tasks");
+  await click("focus");
+  assert.equal(await p.locator(".studyDua").count(), 0);
   await p.setViewportSize({ width: 375, height: 812 });
   if (process.env.VISUAL)
     await p.waitForSelector("#toast", { state: "hidden" });
@@ -513,6 +528,25 @@ try {
   await p.waitForFunction(
     () => document.querySelector("time").textContent !== "25:00",
   );
+  const ping = p.waitForRequest(
+    (r) =>
+      r.url().endsWith("/study") &&
+      r.postDataJSON().action === "ping" &&
+      r.postDataJSON().remaining > 0,
+  );
+  await p.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      value: true,
+      configurable: true,
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await ping;
+  await p.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  assert.equal(await p.locator("#timer.running").count(), 1);
   await p.click("[data-clock=play]");
   await p.click('[data-mode="2"]');
   assert.equal(await p.locator("time").innerText(), "15:00");
@@ -690,9 +724,20 @@ try {
   await p.click(".profileNav [data-act=tasks]");
   await p.waitForSelector("dialog", { state: "hidden" });
   legacy = false;
-  await at(21);
-  assert.equal(await p.locator(".eveningCard").count(), 0);
+  await at(19, 59);
+  await p.evaluate(() => {
+    localStorage.removeItem("orema-checkin-test-sent");
+    window.dispatchEvent(new Event("focus"));
+  });
+  assert.equal(await p.locator("#journal").count(), 0);
+  alreadySent = false;
+  await at(20, 0);
+  await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await p.waitForSelector("#journal");
+  await click("close");
   await at(22);
+  await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+  assert.equal(await p.locator("dialog[open] #journal").count(), 0);
   await click("profile");
   await p.waitForSelector(".eveningCard");
   await click("journal");
@@ -714,7 +759,10 @@ try {
   await p.reload();
   await p.waitForSelector(".task");
   assert.equal(await p.locator(".eveningCard").count(), 0);
-  await p.evaluate(() => localStorage.removeItem("orema-checkin-test"));
+  await p.evaluate(() => {
+    localStorage.removeItem("orema-checkin-test");
+    localStorage.removeItem("orema-checkin-test-sent");
+  });
   for (const role of ["admin", "superadmin"]) {
     state.role = role;
     await p.reload();

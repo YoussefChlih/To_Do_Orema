@@ -7,10 +7,12 @@ let account = "",
   version = 0,
   waiting = false;
 const device_id =
+  sessionStorage.getItem("orema-study-tab") ??
   crypto.randomUUID?.() ??
   "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () =>
     (crypto.getRandomValues(new Uint8Array(1))[0] % 16).toString(16),
   );
+sessionStorage.setItem("orema-study-tab", device_id);
 const $ = (id) => document.getElementById(id);
 const key = () => "study-outbox-" + account;
 const pending = () => JSON.parse(localStorage.getItem(key()) || "[]");
