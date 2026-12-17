@@ -3,7 +3,9 @@ import {
   drawProgress,
   metrics,
   dailyAward,
-  rewards,
+  showRewards,
+  experience,
+  weekView,
   clearChart,
 } from "./src/profile.js";
 import "./src/profile.css";
@@ -22,6 +24,7 @@ import {
   roomView,
   profileStats,
   recapFocus,
+  fallbackWeek,
   refresh,
   studyUser,
 } from "./src/study.js";
@@ -32,6 +35,7 @@ import { timerView, mountTimer, bindTimer } from "./src/pomodoro.js";
 import "@fontsource-variable/vazirmatn";
 import "./style.css";
 import "./src/access.css";
+import "./src/rabat.css";
 import {
   createElement,
   Sunrise,
@@ -184,7 +188,7 @@ function tools() {
       dark ? "sun" : "moon",
       "round",
     ) +
-    (account
+    (account && !data
       ? btn("profile", "ملفي الشخصي", "circle-user-round", "round")
       : "");
 }
@@ -236,33 +240,37 @@ function profile() {
   const percent = list.length ? Math.round((100 * count) / list.length) : 0;
   const overview = list.length
     ? `<section class="taskOverview">
-    <div class="dailyRing"><canvas aria-hidden="true"></canvas><bdi>${percent}%</bdi></div>
-    <div><h3>إنجاز اليوم</h3><p>المهام المكتملة <bdi>${count} / ${list.length}</bdi></p>
-    <p>النقاط <b>${count * 10}</b> · الترتيب <b>${rank?.place || "—"}</b></p></div></section>
-    ${left.length ? `<details class="remaining"><summary>المهام المتبقية (${left.length}) · ${left.length * 10} نقطة</summary><ul>${left.map((t) => "<li>" + esc(t.title) + "</li>").join("")}</ul></details>` : "<p>أتممت كل مهام اليوم.</p>"}
-`
+    <div class="dailyRing"><canvas aria-hidden="true"></canvas><bdi>${percent}%</bdi>${count ? `<span class="ringStar" style="--angle:${percent * 3.6}deg">${icon("star")}</span>` : ""}</div>
+    <div><h3>إنجاز اليوم</h3><p>${count} من ${list.length} مهام</p>
+    ${left.length ? btn("resumeTasks", "إكمال مهامي", "arrow-left", "resume") : "<b>أتممت مهام اليوم</b>"}</div></section>`
     : "";
   open(
     "ملفي الشخصي",
     `<div class="personalReport">
-  <div class="profileHeading"><h3>${esc(name)}</h3><span>${role}</span></div>
+  <div class="profileArt"><div class="brandMark">أوريما</div><h3 dir="auto">${esc(name)}</h3><div id="xp"></div></div>
+  <div class="profileBody">
   <div class="profileSwitch" role="group" aria-label="أقسام الملف الشخصي">
     <button type="button" data-panel="today" aria-pressed="true">إنجازي</button>
     <button type="button" data-panel="focus" aria-pressed="false">التركيز</button>
     <button type="button" data-panel="account" aria-pressed="false">حسابي</button>
   </div>
-  <div id="todayPanel">
+  <div id="todayPanel"><div id="checkinSlot"></div>
   ${overview}
+  <section id="week"></section>
   <section id="rewards"></section>
-  <details class="history"><summary>سجلّ المهام</summary><section id="myScores">جارٍ تحميل النقاط…</section><small>يبدأ يوم جديد للمهام الساعة 01:00 بتوقيت المغرب.</small></details>
+  <details class="history"><summary>سجلّ المهام</summary><p>نقاط اليوم <b>${count * 10}</b> · الترتيب <b>${rank?.place || "—"}</b></p>
+  ${left.length ? `<details class="remaining"><summary>المهام المتبقية (${left.length})</summary><ul>${left.map((t) => "<li>" + esc(t.title) + "</li>").join("")}</ul></details>` : ""}
+  <section id="myScores">جارٍ تحميل النقاط…</section><small>يبدأ يوم جديد للمهام الساعة 01:00 بتوقيت المغرب.</small></details>
   </div>
   <section id="focusPanel" hidden><div id="studyStats"></div></section>
-  <section id="accountPanel" hidden><h4>البريد الإلكتروني</h4><bdi dir="ltr">${esc(user.email)}</bdi>
+  <section id="accountPanel" hidden><b>${role}</b><h4>البريد الإلكتروني</h4><bdi dir="ltr">${esc(user.email)}</bdi>
+  ${canWriteJournal() ? btn("journal", "كيف كان يومك؟", "calendar-days", "wide") : ""}
   ${data && !owner() ? btn("feedback", "إرسال ملاحظة", "", "wide") + btn("mine", "ملاحظاتي والردود", "", "wide") + "<small>تُسجَّل مدة النشاط التقريبية للإدارة العامة، وتتوقف عند مغادرة الصفحة أو بعد دقيقة من الخمول.</small>" : ""}
   ${btn("out", "تسجيل الخروج", "", "wide")}
-  </section></div>`,
+  </section></div><div class="profileNav" role="navigation" aria-label="التنقل">${navigation("profile")}</div></div>`,
   );
   modal.scrollTop = 0;
+  displayCheckIn();
   const switches = modal.querySelectorAll("[data-panel]");
   for (const button of switches) {
     button.onclick = () => {
@@ -285,7 +293,25 @@ function profile() {
       const stats = await unwrap(db.rpc("my_task_stats"));
       if (!historic.isConnected) return;
       if (!Number.isFinite(stats?.total)) throw Error("scores");
-      $("#rewards").innerHTML = rewards(stats, root.dataset.style === "flower");
+      const { level, progress } = experience(stats.total);
+      $("#xp").innerHTML =
+        `<div>المستوى ${level}</div><progress dir="ltr" max="150" value="${progress}" aria-label="التقدم في المستوى"></progress><bdi dir="ltr">${progress} / 150 XP</bdi>`;
+      showRewards($("#rewards"), stats);
+      const week = $("#week");
+      if (
+        Array.isArray(stats.week) &&
+        stats.week.length === 7 &&
+        stats.week.every(
+          (v) =>
+            Number.isFinite(v.points) && /^\d{4}-\d{2}-\d{2}$/.test(v.date),
+        )
+      ) {
+        weekView(
+          week,
+          stats.week.map((v) => ({ date: v.date, value: v.points })),
+          "النقاط",
+        );
+      } else fallbackWeek(week);
       historic.innerHTML = `<div class="profileGrid">${metrics([
         ["مجموع النقاط", num(stats.total)],
         ["أفضل يوم", num(stats.best)],
@@ -337,17 +363,43 @@ function auth(next = "login") {
  <div role="alert" class="error"></div>
  </form></section>`;
 }
-async function api(passage, quarter) {
+const lessonRequests = new Map();
+function api(passage) {
+  if (!passage) return requestDaily();
+  if (!lessonRequests.has(passage)) {
+    const job = requestDaily(passage)
+      .then((r) => {
+        if (
+          r.ref !== passage ||
+          !r.meaning ||
+          !r.action ||
+          !r.benefits?.length ||
+          !r.reflections?.length
+        )
+          throw Error("invalid");
+        return r;
+      })
+      .catch((e) => {
+        if (lessonRequests.get(passage) === job) lessonRequests.delete(passage);
+        throw e;
+      });
+    lessonRequests.set(passage, job);
+    if (lessonRequests.size > 24)
+      lessonRequests.delete(lessonRequests.keys().next().value);
+  }
+  return lessonRequests.get(passage);
+}
+async function requestDaily(passage) {
   const session = (await db.auth.getSession()).data.session;
   if (!session) throw Error("سجّل الدخول من جديد");
-  const r = await fetch("/api/daily" + (quarter ? "?quarter=" + quarter : ""), {
+  const r = await fetch("/api/daily", {
     method: passage ? "POST" : "GET",
     headers: {
       Authorization: "Bearer " + session.access_token,
       "Content-Type": "application/json",
     },
     body: passage ? JSON.stringify({ passage }) : undefined,
-    signal: AbortSignal.timeout(65000),
+    signal: AbortSignal.timeout(passage ? 40000 : 10000),
   });
   const result = await r.json();
   if (!r.ok) throw Error(result.error);
@@ -421,6 +473,7 @@ async function sync(op = "state", args = {}) {
     const previous = data;
     data = reconcile(next);
     if (old !== data.day) {
+      lastMinute = undefined;
       hadith = null;
       if (!modal.querySelector(".reader")) modal.close();
       fetchQuote();
@@ -541,7 +594,7 @@ function tasks() {
  <section class="scene"><span>${icon("calendar-days")}${date}</span><h1>${num(n * 10)} <small>نقطة اليوم</small></h1>
  <div class="track"><div style="width:${total ? (n / total) * 100 : 0}%"></div></div>
  <p>${progressLabel(n, total)}</p></section>
- <section class="list"><div id="recapSlot"></div><div id="checkinSlot"></div><div id="reminders" dir="rtl"></div><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
+ <section class="list"><div id="recapSlot"></div><div id="reminders" dir="rtl"></div><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
  <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
  <aside id="quote" class="card"></aside></div>`;
 }
@@ -793,15 +846,20 @@ function admin() {
    })
    .join("")}</section>`;
 }
-function render() {
-  nav.innerHTML = [
+function navigation(active) {
+  return [
     ["tasks", "مهامي", "list-checks"],
     ["focus", "تركيز", "timer"],
     ["board", "الترتيب", "trophy"],
     ...(staff() ? [["admin", "الإدارة", "shield-check"]] : []),
+    ["profile", "ملفي", "circle-user-round"],
   ]
-    .map(([k, t, i]) => btn(k, t, i, k === page ? "active" : ""))
+    .map(([k, t, i]) => btn(k, t, i, k === active ? "active" : ""))
     .join("");
+}
+function render() {
+  nav.innerHTML = navigation(page);
+  $("#tools [data-act=profile]")?.remove();
   main.innerHTML =
     page === "tasks"
       ? tasks()
@@ -866,7 +924,10 @@ async function lessons(t) {
       : "<h3>" + esc(label(passages[0])) + "</h3>";
   open(
     "فوائد وتدبّرات",
-    picker +
+    (t.refs?.length
+      ? "<small>أرقام الآيات المقابلة في تفسير السعدي بترقيم حفص</small>"
+      : "") +
+      picker +
       '<div id="tafsirBody"></div>' +
       btn("changeRef-" + t.id, "تعديل الورد", "pencil", "wide"),
   );
@@ -947,7 +1008,7 @@ document.addEventListener("click", async (e) => {
   }
   if (a === "journal") return journal();
   if (a === "skipJournal" && canCheckIn()) {
-    localStorage.setItem(checkinKey(), localDay());
+    localStorage.setItem(checkinKey() + "-later", localDay());
     return displayCheckIn();
   }
   if (a === "feedback" && !owner()) return sendFeedback();
@@ -968,6 +1029,24 @@ document.addEventListener("click", async (e) => {
   if (a === "inbox") return inbox();
   if (a === "older") return inbox(+id, personal);
   if (a === "resolve") return inbox(cursor, false, +id);
+  if (a === "resumeTasks") {
+    modal.close();
+    if (page !== "tasks") {
+      page = "tasks";
+      render();
+    }
+    const first = $(".task[aria-checked=false]");
+    first?.focus({ preventScroll: true });
+    first?.scrollIntoView({ block: "center" });
+    return;
+  }
+  if (button.closest(".profileNav")) {
+    if (a === "profile") {
+      modal.scrollTop = 0;
+      return;
+    }
+    modal.close();
+  }
   if (a === "profile") return profile();
   if (a === "out") {
     modal.close();
@@ -1143,7 +1222,7 @@ document.addEventListener("submit", async (e) => {
     if (f.id === "journal" || f.id === "feedback") {
       const isJournal = f.id === "journal";
       if (isJournal) {
-        if (!canCheckIn() || f.dataset.day !== localDay()) {
+        if (!canWriteJournal() || f.dataset.day !== localDay()) {
           modal.close();
           displayCheckIn();
           return;
@@ -1151,9 +1230,10 @@ document.addEventListener("submit", async (e) => {
         const dayNote = values.dayNote.trim(),
           appNote = values.appNote.trim();
         values.body =
-          dayNote || appNote
+          values.mood || dayNote || appNote
             ? [
                 "وقفة نهاية اليوم · " + f.dataset.day,
+                values.mood && "شعوري: " + values.mood,
                 dayNote && "يومي: " + dayNote,
                 appNote && "رأيي في التطبيق: " + appNote,
               ]
@@ -1218,6 +1298,7 @@ document.addEventListener("submit", async (e) => {
       } else await signInWithEmail(values);
     } else if (f.id === "reading") {
       const { ref } = parsePassage(values.passage);
+      api(ref).catch(() => {});
       if (await sync("check", { id, ref, done: true })) {
         if (f.isConnected && modal.open) lessons({ id, ref });
       }
@@ -1272,6 +1353,7 @@ db.auth.onAuthStateChange((evt, session) => {
   modal.replaceChildren();
   nav.replaceChildren();
   epoch++;
+  lessonRequests.clear();
   account = session?.user.id || "";
   studyUser(account);
   bindTimer(account);
@@ -1313,8 +1395,14 @@ function checkinKey() {
 }
 function canCheckIn() {
   return (
-    data?.role === "member" &&
+    canWriteJournal() &&
     new Date().getHours() >= 22 &&
+    localStorage.getItem(checkinKey() + "-later") !== localDay()
+  );
+}
+function canWriteJournal() {
+  return (
+    data?.role === "member" &&
     data.localDay === localDay() &&
     localStorage.getItem(checkinKey()) !== localDay()
   );
@@ -1332,7 +1420,7 @@ function eveningRecap() {
   const focus = slot.querySelector(".recapFocus");
   const [symbol, label] = dailyAward(count, tasks.length);
   slot.innerHTML = visible
-    ? `<button class="recap" type="button" data-act="profile"><i>${badge(symbol, root.dataset.style === "flower")}</i><span>حصيلة اليوم · ${label}<small><bdi dir="ltr">${count * 10} XP</bdi><span class="recapFocus"></span></small><small>عرض إحصائياتي وشاراتي</small></span>${icon("arrow-left")}</button>`
+    ? `<button class="recap" type="button" data-act="profile"><i>${badge(symbol)}</i><span>حصيلة اليوم · ${label}<small><bdi dir="ltr">${count * 10} XP</bdi><span class="recapFocus"></span></small><small>عرض إحصائياتي وشاراتي</small></span>${icon("arrow-left")}</button>`
     : "";
   if (visible) {
     const target = slot.querySelector(".recapFocus");
@@ -1347,19 +1435,21 @@ function displayCheckIn() {
   const visible = canCheckIn();
   if (visible === !!host.firstElementChild) return;
   host.innerHTML = visible
-    ? `<article class="eveningCard" dir="rtl"><strong>كيف كان يومك؟</strong><p>شاركنا كيف مرّ يومك وما الذي يمكننا تحسينه في التطبيق.</p><div><button class="primary" data-act="journal">كتابة ملاحظة</button><button class="link" data-act="skipJournal">تخطّي اليوم</button></div></article>`
+    ? `<article class="eveningCard"><strong>كيف كان يومك؟</strong><p>ما الذي أسعدك اليوم؟ وكيف نجعل أوريما أفضل؟</p><div><button class="primary" data-act="journal">شاركنا يومك</button><button class="link" data-act="skipJournal">لاحقًا</button></div></article>`
     : "";
 }
 function journal() {
-  if (!canCheckIn()) return;
+  if (!canWriteJournal()) return;
   open(
-    "وقفة نهاية اليوم",
+    "كيف كان يومك؟",
     `<form method="post" action="/" id="journal" data-day="${localDay()}">
- <label>كيف كان يومك؟<textarea name="dayNote" rows="3" maxlength="700" placeholder="ما الذي أسعدك أو صَعُب عليك اليوم؟"></textarea></label>
- <label>ما رأيك في التطبيق؟<textarea name="appNote" rows="3" maxlength="700" placeholder="ميزة أعجبتك أو اقتراح للتحسين…"></textarea></label>
- <small>يكفي ملء حقل واحد. يطّلع المشرفون على اسمك وإجابتك، ويمكنك متابعة ردودهم في «ملاحظاتي والردود».</small>
+ <fieldset><legend>شعورك اليوم</legend><div class="mood">${["متعب", "عادي", "جيد", "رائع"].map((m) => `<label><input type="radio" name="mood" value="${m}">${m}</label>`).join("")}</div></fieldset>
+ <label>ماذا بقي في ذاكرتك من اليوم؟<textarea name="dayNote" rows="3" maxlength="700" placeholder="إنجاز صغير أو تحدٍّ واجهته…"></textarea></label>
+ <label>كيف نُحسّن أوريما؟<textarea name="appNote" rows="3" maxlength="700" placeholder="أخبرنا بما أعجبك أو بما تودّ تغييره…"></textarea></label>
+ <small>يكفي اختيار شعور أو كتابة ملاحظة. يطّلع المشرفون على اسمك وإجابتك. تجد ردودهم في حسابي ضمن «ملاحظاتي والردود».</small>
  <button class="wide primary">إرسال للمشرفين</button></form>`,
   );
+  modal.scrollTop = 0;
 }
 function readerOptions() {
   return {
@@ -1390,7 +1480,7 @@ function refreshDay() {
     sync();
     return;
   }
-  if (!document.hidden && page === "tasks") displayCheckIn();
+  if (!document.hidden && (page === "tasks" || modal.open)) displayCheckIn();
   if (
     !document.hidden &&
     data &&
@@ -1411,7 +1501,16 @@ function refreshDay() {
     sync();
   }
 }
-setInterval(refreshDay, 1000);
+// Clock-dependent UI only changes at minute boundaries. Keep the inexpensive
+// tick for devices returning from sleep and for changes to the system clock.
+let lastMinute;
+setInterval(() => {
+  const minute = Math.floor(Date.now() / 60000);
+  if (minute !== lastMinute && !document.hidden && !busy) {
+    lastMinute = minute;
+    refreshDay();
+  }
+}, 1000);
 document.addEventListener("visibilitychange", refreshDay);
 window.addEventListener("pageshow", refreshDay);
 window.addEventListener("focus", refreshDay);

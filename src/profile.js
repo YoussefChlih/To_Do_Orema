@@ -71,37 +71,60 @@ export function experience(total) {
     remaining: 150 - (total % 150),
   };
 }
-// The same milestones use a blossom or a shield frame, independent of XP.
-export function badge(symbol, flower) {
-  const motifs = {
-    award: flower
-      ? '<path fill="#ff93b5" d="M32 45C9 30 24 17 32 28C40 17 55 30 32 45Z"/>'
-      : '<path fill="#86d5ac" d="M16 41L28 22L35 33L40 27L49 41Z"/><path d="M23 30L28 33L32 29"/>',
-    flame: flower
-      ? '<path fill="#d7a3f8" d="M32 31C10 8 14 36 23 34C13 46 32 48 32 34C32 48 51 46 41 34C50 36 54 8 32 31Z"/><path d="M32 39V29L28 25M32 29L36 25"/>'
-      : '<path fill="#ffb547" d="M31 46Q13 44 25 26L27 33Q35 27 31 17Q56 40 31 46Z"/>',
-    trophy:
-      '<path d="M24 26H17Q17 36 26 36M40 26H47Q47 36 38 36M32 39V44M26 44H38"/><path fill="#ffcb57" d="M23 22H41Q41 39 32 39T23 22Z"/>',
-    target: '<circle cx="32" cy="32" r="10"/><circle cx="32" cy="32" r="5"/>',
-    level:
-      '<path fill="#ffc966" d="M21 40L18 25L27 31L32 21L37 31L46 25L43 40Z"/><path d="M23 44H41"/>',
-  };
-  const frame = flower
-    ? '<path fill="#ffb4d2" d="M22 12Q32 -5 42 12Q62 9 55 29Q70 43 49 48Q46 66 32 55Q18 66 15 48Q-6 43 9 29Q2 9 22 12Z"/>'
-    : '<path fill="#6ac7a4" d="M32 3L56 13V32Q55 49 32 60Q9 49 8 32V13Z"/>';
-  return `<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="${flower ? "#893958" : "#15493d"}" stroke-linecap="round" stroke-linejoin="round">${frame}<circle cx="32" cy="32" r="19" fill="#fff7dd"/>${motifs[symbol]}</svg>`;
+export function badge(symbol) {
+  const position = { target: 0, award: 0, flame: 2, trophy: 3 };
+  return (
+    '<span class="pin" aria-hidden="true" style="--pin:' +
+    position[symbol] +
+    '"></span>'
+  );
 }
-export function rewards(stats, flower) {
-  const { level, progress, remaining } = experience(stats.total);
+export function rewards(stats) {
   const goals = [
-    ["award", "البداية", stats.total, 10, "نقاط"],
-    ["flame", "المثابرة", stats.days, 7, "أيام إنجاز"],
-    ["trophy", "التميّز", stats.best, 70, "نقطة في يوم"],
+    ["البداية", stats.total, 10, "نقاط"],
+    ["التميّز", stats.best, 70, "نقطة في يوم"],
+    ["المثابرة", stats.days, 7, "أيام إنجاز"],
+    ["الريادة", stats.total, 500, "نقطة"],
   ];
-  return `<div class="levelCard"><div class="crest">${badge("level", flower)}</div>
- <div><h3>المستوى ${level} <bdi dir="ltr">${stats.total} XP</bdi></h3><progress aria-label="التقدّم في المستوى" max="150" value="${progress}"></progress><small>باقي ${remaining} نقطة للمستوى التالي</small></div></div>
- <div class="medals">${goals.map(([symbol, title, value, goal]) => `<div class="${value >= goal ? "won" : "locked"}">${badge(symbol, flower)}<b>${title}</b><small>${value >= goal ? "مكتسبة" : `<bdi>${value} / ${goal}</bdi>`}</small></div>`).join("")}</div>
- <details><summary>شروط الشارات والمستويات</summary><p>تكسب 10 نقاط خبرة لكل مهمة مكتملة، وتنتقل إلى المستوى التالي كل 150 نقطة. إلغاء الإنجاز يخصم نقاطه.</p>${goals.map(([, title, , goal, unit]) => `<div class="reportLine">${title}<b>${goal} ${unit}</b></div>`).join("")}</details>`;
+  return `<div class="line"><h3>شاراتي</h3><button type="button" class="link" aria-controls="awardRules" aria-expanded="false">عرض الكل</button></div>
+ <div class="medals">${goals.map(([title, value, goal], i) => `<button type="button" data-pin="${i}" class="${value >= goal ? "won" : "locked"}" aria-label="${title}، ${value >= goal ? "مكتسبة" : "غير مكتسبة"}" aria-controls="awardRules"><span class="pin" style="--pin:${i}"></span></button>`).join("")}</div>
+ <div id="awardRules" hidden>${goals.map(([title, value, goal, unit]) => `<div class="reportLine"><span>${title} · ${goal} ${unit}</span><b>${value >= goal ? "مكتسبة" : `<bdi>${value} / ${goal}</bdi>`}</b></div>`).join("")}
+ <p>تكسب 10 نقاط خبرة لكل مهمة مكتملة، وتنتقل إلى المستوى التالي كل 150 نقطة. إلغاء الإنجاز يخصم نقاطه.</p></div>`;
+}
+export function showRewards(el, stats) {
+  el.innerHTML = rewards(stats);
+  const rules = el.querySelector("#awardRules"),
+    toggle = el.querySelector(".link");
+  const expand = (show, index) => {
+    rules.hidden = !show;
+    toggle.setAttribute("aria-expanded", String(show));
+    toggle.textContent = show ? "إخفاء التفاصيل" : "عرض الكل";
+    rules
+      .querySelectorAll(".reportLine")
+      .forEach((row, i) => row.classList.toggle("selected", i === index));
+    if (show) rules.scrollIntoView({ block: "nearest" });
+  };
+  toggle.onclick = () => expand(rules.hidden);
+  el.querySelectorAll("[data-pin]").forEach(
+    (b, i) => (b.onclick = () => expand(true, i)),
+  );
+}
+export function weekView(el, week, unit) {
+  const peak = Math.max(1, ...week.map((v) => v.value));
+  el.innerHTML = `<div class="line"><h3>نشاط الأسبوع</h3><small>${unit}</small></div><div class="weekBars" dir="ltr">${week.map(({ date, value }) => `<button type="button" aria-label="${date} · ${value} ${unit}" aria-pressed="false"><span style="--fill:${(value / peak) * 100}%"></span>${Number(date.slice(-2))}</button>`).join("")}</div>`;
+  const buttons = el.querySelectorAll("button");
+  buttons.forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        const active = b.getAttribute("aria-pressed") === "false";
+        buttons.forEach((x) =>
+          x.setAttribute("aria-pressed", String(active && b === x)),
+        );
+        el.querySelector("small").textContent = active
+          ? dateLabel(week[i].date) + " · " + week[i].value + " " + unit
+          : unit;
+      }),
+  );
 }
 let progressChart;
 export async function drawProgress(canvas, done, total) {

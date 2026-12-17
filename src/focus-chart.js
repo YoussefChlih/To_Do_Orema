@@ -105,14 +105,14 @@ export function drawRing(canvas, done, total) {
           data: [done, total - done],
           backgroundColor: [
             css.getPropertyValue("--ink"),
-            css.getPropertyValue("--surface"),
+            css.getPropertyValue("--tint"),
           ],
           borderWidth: 0,
         },
       ],
     },
     options: {
-      cutout: "79%",
+      cutout: "81%",
       animation: false,
       events: [],
       maintainAspectRatio: false,

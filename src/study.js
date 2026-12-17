@@ -1,4 +1,4 @@
-import { showFocus } from "./profile.js";
+import { showFocus, focusReport, weekView } from "./profile.js";
 import { db } from "./services/supabase/client.js";
 import "./study.css";
 let account = "",
@@ -25,7 +25,19 @@ async function call(action, args = {}) {
   if (error || account !== expected) throw Error("study");
   return data;
 }
+let statsCache;
+function studyStats() {
+  if (!statsCache || statsCache.until <= Date.now()) {
+    const request = call("stats").catch((e) => {
+      if (statsCache?.request === request) statsCache = null;
+      throw e;
+    });
+    statsCache = { request, until: Date.now() + 30000 };
+  }
+  return statsCache.request;
+}
 export function studyUser(id) {
+  statsCache = null;
   account = id;
   until = 0;
   offset = 0;
@@ -53,6 +65,7 @@ async function flush() {
   try {
     for (const item of pending()) {
       await call("finish", item);
+      statsCache = null;
       if (id !== account) return;
       localStorage.setItem(
         key(),
@@ -129,11 +142,27 @@ export async function recapFocus(el) {
   try {
     await flush();
     if (!el.isConnected || account !== expected) return;
-    const { day, days } = await call("stats");
+    const { day, days } = await studyStats();
     if (el.isConnected && account === expected)
       el.textContent = " · " + Number(days[day] || 0) + " د تركيز";
   } catch {
     // Keep the task recap available if focus history is offline.
+  }
+}
+export async function fallbackWeek(el) {
+  try {
+    const stats = await studyStats();
+    if (el.isConnected)
+      weekView(
+        el,
+        focusReport(stats, 7).values.map((v) => ({
+          date: v.date,
+          value: v.minutes,
+        })),
+        "دقائق التركيز",
+      );
+  } catch {
+    el.hidden = true;
   }
 }
 export async function profileStats() {
@@ -144,7 +173,7 @@ export async function profileStats() {
   try {
     await flush();
     if (expected !== account || el !== $("studyStats")) return;
-    const stats = await call("stats");
+    const stats = await studyStats();
     if (el === $("studyStats")) showFocus(el, stats, pending().length);
   } catch {
     el.innerHTML =

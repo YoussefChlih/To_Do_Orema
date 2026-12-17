@@ -1,6 +1,6 @@
 import { it, expect, vi, afterEach } from "vitest";
 import { parsePassage, chapters, suggest } from "../../passage.js";
-import handler, { dailyHadith } from "../../../api/daily.js";
+import handler, { dailyHadith, tafsir } from "../../../api/daily.js";
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -144,4 +144,23 @@ it("rejects unstructured results and permits a retry for the same passage", asyn
   });
   expect((await request("2:3")).statusCode).toBe(502);
   expect((await request("2:3")).value.meaning).toBe("خلاصة الآية");
+});
+
+it("requests one tafsir page for a passage and selects only the requested keys", async () => {
+  const f = vi.fn(async () =>
+    Response.json({
+      pagination: { current_page: 1 },
+      tafsirs: [1, 2, 3, 4, 5].map((a) => ({
+        resource_id: 91,
+        verse_key: "18:" + a,
+        text: "نص " + a,
+      })),
+    }),
+  );
+  vi.stubGlobal("fetch", f);
+  expect(await tafsir({ id: 18, start: 2, end: 4 })).toBe(
+    "نص 2\n\nنص 3\n\nنص 4",
+  );
+  expect(await tafsir({ id: 18, start: 1, end: 3 })).toContain("نص 1");
+  expect(f).toHaveBeenCalledTimes(1);
 });
