@@ -39,6 +39,12 @@ try {
     );
     await p.route("**/*", (r) => {
       const u = new URL(r.request().url());
+      if (u.href === "http://127.0.0.1:4184/_vercel/speed-insights/script.js") {
+        return r.fulfill({
+          contentType: "application/javascript",
+          body: "window.insightsLoaded = true;",
+        });
+      }
       const file = files.get(u.pathname === "/" ? "/index.html" : u.pathname);
       return u.origin === "http://127.0.0.1:4184" && file
         ? r.fulfill({ path: file, ...(u.pathname === "/" ? { headers } : {}) })
@@ -300,6 +306,22 @@ try {
     "http://127.0.0.1:4184/?email=example%40example.invalid&password=dummy-only&keep=ok",
   );
   await p.waitForSelector("#authEmail");
+  if (process.env.TEST_DIST) {
+    await p.waitForFunction(() => window.insightsLoaded);
+    const metric = await p.evaluate(() => {
+      const filter = window.siq.find(([key]) => key === "beforeSend")[1];
+      return filter({
+        type: "vital",
+        url: location.origin + "/?code=test#token",
+        route: "/?code=test",
+      });
+    });
+    assert.deepEqual(metric, {
+      type: "vital",
+      url: "http://127.0.0.1:4184/",
+      route: "/",
+    });
+  }
   assert.equal(new URL(p.url()).search, "?keep=ok");
   assert.equal(await p.locator("#auth").getAttribute("method"), "post");
   await p.fill("#authEmail", "example@example.invalid");
