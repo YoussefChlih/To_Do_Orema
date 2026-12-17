@@ -247,7 +247,7 @@ function profile() {
   open(
     "ملفي الشخصي",
     `<div class="personalReport">
-  <div class="profileArt"><div class="brandMark">أوريما</div><h3 dir="auto">${esc(name)}</h3><div id="xp"></div></div>
+  <div class="profileArt"><div class="brandMark">منظمة التجديد الطلابي – فرع الرباط</div><h3 dir="auto">${esc(name)}</h3><div id="xp"></div></div>
   <div class="profileBody">
   <div class="profileSwitch" role="group" aria-label="أقسام الملف الشخصي">
     <button type="button" data-panel="today" aria-pressed="true">إنجازي</button>
@@ -348,7 +348,7 @@ function auth(next = "login") {
         ? "كلمة مرور جديدة"
         : "أهلًا بعودتك";
   main.innerHTML = `<section class="access card">
- <div class="welcome"><span>أوريما · فرع الرباط</span><h1>منظمة التجديد الطلابي</h1><p>وردك ومهامك وجلسات تركيزك في مكان واحد</p></div>
+ <div class="welcome"><span>فرع الرباط</span><h1>منظمة التجديد الطلابي</h1><p>وردك ومهامك وجلسات تركيزك في مكان واحد</p></div>
  <form method="post" action="/" id="auth" aria-labelledby="accessTitle">
  ${reset || change ? "" : `<div class="tabs" role="group" aria-label="الحساب"><button type="button" data-act="login" aria-pressed="${!signup}">دخول</button><button type="button" data-act="signup" aria-pressed="${signup}">حساب جديد</button></div>`}
  <h2 id="accessTitle" tabindex="-1">${heading}</h2>
@@ -1435,7 +1435,7 @@ function displayCheckIn() {
   const visible = canCheckIn();
   if (visible === !!host.firstElementChild) return;
   host.innerHTML = visible
-    ? `<article class="eveningCard"><strong>كيف كان يومك؟</strong><p>ما الذي أسعدك اليوم؟ وكيف نجعل أوريما أفضل؟</p><div><button class="primary" data-act="journal">شاركنا يومك</button><button class="link" data-act="skipJournal">لاحقًا</button></div></article>`
+    ? `<article class="eveningCard"><strong>كيف كان يومك؟</strong><p>ما الذي أسعدك اليوم؟ كيف يمكننا تحسين التطبيق؟</p><div><button class="primary" data-act="journal">شاركنا يومك</button><button class="link" data-act="skipJournal">لاحقًا</button></div></article>`
     : "";
 }
 function journal() {
@@ -1445,8 +1445,8 @@ function journal() {
     `<form method="post" action="/" id="journal" data-day="${localDay()}">
  <fieldset><legend>شعورك اليوم</legend><div class="mood">${["متعب", "عادي", "جيد", "رائع"].map((m) => `<label><input type="radio" name="mood" value="${m}">${m}</label>`).join("")}</div></fieldset>
  <label>ماذا بقي في ذاكرتك من اليوم؟<textarea name="dayNote" rows="3" maxlength="700" placeholder="إنجاز صغير أو تحدٍّ واجهته…"></textarea></label>
- <label>كيف نُحسّن أوريما؟<textarea name="appNote" rows="3" maxlength="700" placeholder="أخبرنا بما أعجبك أو بما تودّ تغييره…"></textarea></label>
- <small>يكفي اختيار شعور أو كتابة ملاحظة. يطّلع المشرفون على اسمك وإجابتك. تجد ردودهم في حسابي ضمن «ملاحظاتي والردود».</small>
+ <label>كيف يمكننا تحسين التطبيق؟<textarea name="appNote" rows="3" maxlength="700" placeholder="أخبرنا بما أعجبك أو بما تودّ تغييره…"></textarea></label>
+ <small>يكفي اختيار شعور أو كتابة ملاحظة.</small>
  <button class="wide primary">إرسال للمشرفين</button></form>`,
   );
   modal.scrollTop = 0;
