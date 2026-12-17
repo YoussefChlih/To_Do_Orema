@@ -87,6 +87,20 @@ import {
   updatePassword,
 } from "./src/services/supabase/auth.js";
 import { chapters, parsePassage, suggest } from "./src/passage.js";
+import { injectSpeedInsights } from "@vercel/speed-insights";
+
+if (import.meta.env.PROD) {
+  injectSpeedInsights({
+    // Orema has one public route. Never report OAuth or recovery parameters.
+    route: "/",
+    beforeSend: (event) => ({
+      ...event,
+      url: location.origin + "/",
+      route: "/",
+    }),
+  });
+}
+
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog"),

@@ -19,6 +19,7 @@
     "@fullcalendar/list": "^6.1.22",
     "@fullcalendar/timegrid": "^6.1.22",
     "@supabase/supabase-js": "^2.120.0",
+    "@vercel/speed-insights": "^2.1.1",
     "chart.js": "^4.6.3",
     "html-to-text": "^10.0.1",
     "lucide": "^1.91.0",
