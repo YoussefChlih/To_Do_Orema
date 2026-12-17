@@ -1,106 +1,166 @@
-# أوريما الرباط
+<p align="center">
+  <img src="public/logo-orema-rabat.webp" width="148" alt="Orema Rabat logo">
+</p>
 
-واجهة عربية للمهام اليومية، مهيأة للهاتف. بعد تسجيل الدخول تظهر مهام اليوم مباشرة. يُحفظ اختيار الجنس مرة واحدة في الحساب لتطبيق المظهر تلقائيًا. يعرض الملف الشخصي الاسم والبريد والدور وتقدّم اليوم.
+<h1 align="center">Orema</h1>
 
-![واجهة المهام على الهاتف](docs/mobile.png)
+<p align="center">
+  A mobile-first Arabic app for daily worship, focused study, and personal progress.<br>
+  Built for the Rabat branch of the Student Renewal Organization.
+</p>
 
-## طريقة العمل
+<p align="center">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-16734a"></a>
+  <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-245545">
+  <img alt="Vite 8" src="https://img.shields.io/badge/Vite-8-6752b8">
+  <img alt="Supabase" src="https://img.shields.io/badge/Backend-Supabase-16734a">
+</p>
 
-- العضو يضع علامة على ما أنجزه أو يزيلها. لكل مهمة عشر نقاط، ويبدأ يوم جديد عند الساعة 01:00 بتوقيت المغرب.
-- يُظهر ترتيب اليوم النقاط فقط لمن أنجزوا مهمة واحدة على الأقل. يُمنح المتعادلون المرتبة نفسها. تتغيّر أرقام المشاركين كل يوم.
-- يطلب الورد اليومي اسم السورة أو رقمها ونطاق الآيات مثل `47:9-21`. يمكن اختيار قراءة ثُمن حزب أو تسجيل الآيات يدويًا. تظهر الفوائد والتدبّرات بعد الحفظ، ولا يؤثر تعطل الخدمة على النقاط.
-- يدير المشرف المهام للجميع ويرى أسماء الأعضاء ومجموع نقاطهم. حذف المهمة يوقف احتسابها فورًا، مع الاحتفاظ بالسجلات السابقة.
-- يطّلع المشرف العام أيضًا على إحصائيات المشرفين وبريد الحسابات لتعيين المشرفين وسحب الإشراف. لا يؤدي سحب الإشراف إلى حذف الحساب.
-- لا تعرض واجهة الإدارة السور أو الآيات المقروءة. يستطيع مالك قاعدة البيانات الوصول إلى السجلات، ولا تُحذف تلقائيًا عند تغيّر اليوم.
+<p align="center">
+  <a href="https://to-do-orema.vercel.app/">Open Orema</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#database-setup">Database</a> ·
+  <a href="#testing">Testing</a> ·
+  <a href="#deployment">Deployment</a>
+</p>
 
-## الإعداد
+## Inside Orema
 
-استخدم إصدارًا حديثًا من Node.js 24 مع npm. ضع القيم في ملف `.env` داخل المشروع.
+Members sign in and land on today's checklist. From there, they can read their Quran portion, start a study session, or review their progress. The interface is entirely in Arabic, with right-to-left layouts and two visual themes.
+
+| Daily checklist | Warsh reader | Personal progress |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/daily.png" width="235" alt="Daily tasks and evening recap in the green theme"> | <img src="docs/screenshots/warsh.png" width="235" alt="Arabic Quran passage with numbered verses in the Warsh reader"> | <img src="docs/screenshots/profile.png" width="235" alt="Pink profile showing XP, badges and a weekly activity chart"> |
+
+*Mobile previews use sample accounts and activity.*
+
+### Daily routine
+
+- **Tasks and rewards.** Each completed task earns 10 points. Unchecking it removes those points. Every 150 cumulative task points unlocks a new level.
+- **Quran and adhkar.** Log a passage such as `47:9-21` or read the next eighth of a hizb. Morning and evening adhkar include repetition counters.
+- **Focused study.** Set a Pomodoro timer, take short or long breaks, and see who is currently studying. Focus time is tracked separately from leaderboard points.
+- **Personal progress.** Review streaks, earned badges, study sessions, and weekly trends in Chart.js. Use the profile to send feedback and read staff replies.
+
+### When does the day reset?
+
+**The checklist and daily ranking start a new day at 01:00 in `Africa/Casablanca`.** Previous scores and activity remain in the history. For example, completing a task at 00:30 still counts toward the previous day.
+
+Reminders follow the **device's local time**. A member travelling outside Morocco may see reminders on a different schedule from the ranking reset.
+
+| Local time | What appears |
+| --- | --- |
+| 06:00–08:59 | Morning adhkar prompt if unfinished |
+| 18:00–23:59 | Evening adhkar prompt if unfinished |
+| From 19:00 | Daily recap with progress and rewards |
+| From 22:00 | Member check-in about the day and the app |
+| 23:00–23:59 | Quran catch-up prompt if the daily reading is still incomplete |
+
+### Roles and privacy
+
+| Role | Access |
+| --- | --- |
+| Member | Complete assigned tasks, view today's named ranking, review personal statistics, and see their own feedback threads. |
+| Admin | Manage daily tasks, review ranking history and member statistics, and reply to feedback. |
+| Superadmin | Manage admins, review platform activity and feedback authors, and stay hidden from public rankings and study-room presence. |
+
+Feedback is private between the sender and authorized staff. The superadmin can identify the sender.
+
+## Quick start
+
+Use **Node.js 24**, npm, and a configured Supabase project. If you only want to run the interface tests, skip the credentials and follow [Testing](#testing) after installing dependencies.
+
+### 1. Install dependencies
+
+```sh
+git clone --branch feature/orema-daily https://github.com/YoussefChlih/To_Do_Orema.git
+cd To_Do_Orema
+npm ci
+```
+
+### 2. Configure the environment
+
+Create `.env` next to `package.json`. Replace the first two values with the URL and publishable key from the same Supabase project.
 
 ```dotenv
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_REPLACE_ME
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
-أضف المتغيرات نفسها إلى مشروع Vercel، ثم أعد النشر.
+The two `NEXT_PUBLIC_` values are included in the browser build. Use only a publishable key there. Keep `GEMINI_API_KEY` on the server and leave it empty to run without generated reflections. The Quran reader and reading log work independently of Gemini.
 
-### قاعدة البيانات
-
-ملفات SQL وملف البيئة مستبعدة من Git. احصل على النسخة الخاصة من مسؤول المشروع.
-
-1. تعتمد النسخة اليومية على مخطط `001_orema.sql`. لا تُعد تشغيله على قاعدة موجودة. في مشروع جديد طبّقه أولًا ثم أنشئ حساب المالك وأكّد بريده.
-2. خذ نسخة احتياطية وراجع بريد المالك في `supabase/migrations/002_daily.sql`. طبّق هذا الملف مرة واحدة في محرّر SQL في Supabase بالتزامن مع الانتقال إلى الواجهة الجديدة. تنفذ العملية في معاملة واحدة وتفشل إذا غاب حساب المالك المؤكد. تسحب صلاحيات الواجهة السابقة بما فيها المحادثات، دون حذف بياناتها.
-3. طبّق ملف `supabase/migrations/003_ranking.sql` مرة واحدة بعد الترحيل السابق. يظهر البريد للمشرف العام وحده.
-4. أبقِ مخطط `orema_private` خارج المخططات العامة. تُفعّل حماية الصفوف على الجداول الخاصة وتُمنع القراءة المباشرة. تتحقق الدالة `daily_app` من هوية المستخدم وصلاحياته وتاريخ الخادم ونطاق الآيات.
-5. للدخول الفوري عند التسجيل عطّل خيار Confirm email من إعدادات التسجيل. عند تعطيله لا يثبت البريد هوية صاحبه، لذا تحقّق من الشخص قبل تعيينه مشرفًا. فعّل البريد الإلكتروني في Supabase Auth، وأضف عنوان الموقع المحلي وعنوان الإنتاج إلى عناوين إعادة التوجيه. يظهر خيار جوجل عند تفعيل المزوّد.
-
-### التشغيل والاختبارات
+### 3. Start the app
 
 ```sh
-npm ci
 npm run dev
 ```
 
-افتح [الموقع المحلي](http://127.0.0.1:4174/). تستخدم نسخة التطوير مسار الخادم نفسه `/api/daily`. يتطلب النشر دعم وظائف Vercel، ولا تكفي استضافة مجلد البناء وحده.
+Open [localhost on port 4174](http://127.0.0.1:4174/) or use the URL printed in the terminal if that port is occupied. The [development server](server.mjs) serves Vite and the daily API together. Restart it after changing `.env`.
 
-```sh
-npm run test:unit
-npm run test:daily
+## Database setup
+
+> **The public checkout excludes SQL migrations.** Use an existing Orema database or request the private migration bundle from the maintainer before provisioning a new Supabase project.
+
+<details>
+<summary><strong>Provision a new project or upgrade an existing one</strong></summary>
+
+1. Place the private SQL files in `supabase/migrations/`. Keep them out of Git.
+2. On an empty project, run `001_orema.sql` once. Never rerun it on an existing database.
+3. Create and confirm the owner account and verify that its profile exists. Check that the owner email configured in the private scripts matches this account before applying `002_daily.sql`.
+4. Apply the remaining migrations in numeric order through `013_profile_week.sql`. For an existing project, check its migration history first and apply only pending files.
+5. Keep `orema_private` outside the schemas exposed by the Supabase Data API. The app uses database functions to access protected records.
+6. Configure the Supabase Auth site URL and allowed redirects for your local and deployed origins. Enable Google sign-in if you plan to offer it alongside email and password.
+
+Migration `013_profile_week.sql` adds seven days of task points to `my_task_stats`. Older installations may show focus minutes in the weekly chart instead.
+
+</details>
+
+## How reading works
+
+| Content | Source and behavior |
+| --- | --- |
+| Quran | The [Warsh dataset](public/data/warsh-v3/) contains 480 eighths across 60 hizb files. The reader loads the selected hizb with its matching Warsh font and advances the saved position on completion. |
+| Adhkar | [Local Arabic JSON](public/data/adhkar.json) supplies the text and repetition counts without a third-party request. |
+| Reflections | The [daily API](api/daily.js) maps Warsh passages to corresponding Hafs references and retrieves Al-Sa’di commentary from Quran.com. Gemini uses that source to generate practical lessons and reflection questions. |
+| Daily hadith | Members using the same theme share a daily selection from Al-Nawawi's collection. The two themes receive different selections. |
+
+Reading progress can be saved even when reflections are unavailable. Generated lessons are separate from the Quran text and the original commentary.
+
+## Testing
+
+| Command | Coverage | Requirements |
+| --- | --- | --- |
+| `npm run test:unit` | Application logic with Vitest | Installed dependencies |
+| `npm run test:ui` | Mobile and desktop navigation with Playwright | Google Chrome and the test build below |
+| `npm test` | Base row-level security policies in PGlite | Private base migration |
+| `npm run test:daily` | Daily rollover, roles, and privacy in PGlite | Private migration bundle |
+
+### Run the UI suite without live credentials
+
+Use a fresh PowerShell terminal in the project directory. The test harness serves the production build and intercepts backend requests. The placeholder values below are for this test session only.
+
+```powershell
+$env:NEXT_PUBLIC_SUPABASE_URL = "https://orema.invalid"
+$env:NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ci_placeholder"
 npm run build
+$env:TEST_DIST = "1"
+$env:TZ = "Africa/Casablanca"
+npm run test:ui
 ```
 
-تعمل اختبارات الصلاحيات على قاعدة مؤقتة معزولة وتحتاج إلى ملفات SQL المحلية. لا تتصل بالإنتاج. لاختبار الواجهة شغّل `npx vite --host 127.0.0.1 --port 4184 --strictPort` ثم `npm run test:ui` في نافذة أخرى مع تثبيت كروم. يستخدم اختبار الواجهة بيانات محاكاة.
+Close that terminal before starting a real development session. The [CI workflow](.github/workflows/ci.yml) runs syntax checks, unit tests, a build, and browser tests. The [security workflow](.github/workflows/security.yml) checks for tracked environment and SQL files and audits dependencies.
 
-## مصادر المحتوى
+## Deployment
 
-تأتي بيانات السور من [فهرس السور](https://api.quran.com/api/v4/chapters?language=fr). يجلب الخادم تفسير السعدي من المورد 91 لكل آية، وينظف النص ويزيل المقاطع المكررة، ويرسل النص ومرجع الآيات فقط إلى خدمة Gemini لاستخلاص معنى موجز وفوائد وأسئلة للتدبّر وخطوة عملية. تبقى مفاتيح الخدمة في الخادم. يمكن تغيير النموذج عبر GEMINI_MODEL. توجد صياغة محلية للآية 38 من سورة محمد. الخلاصات اجتهادية، ويمكن مراجعة التفسير الأصلي عبر الرابط.
+1. Import the GitHub repository into Vercel and select the branch you intend to deploy.
+2. Choose Vite, use `npm ci` for installation and `npm run build` for the build, and set the output directory to `dist`.
+3. Add the environment values from [Quick start](#quick-start) in Vercel for each target environment. Redeploy after changing them.
+4. If you switch Supabase projects, update both the HTTPS and WebSocket origins in the `connect-src` policy in [vercel.json](vercel.json). Update the Supabase Auth redirect allowlist as well.
+5. Deploy the repository with its `api/` directory. Serving `dist/` alone leaves the daily hadith and reflection endpoint unavailable.
 
-يُختار الحديث اليومي من مجموعة محددة من [الأربعين النووية](https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-nawawi.json). تُحفظ النتائج مؤقتًا في ذاكرة كل نسخة خادم. قد تتكرر الطلبات بعد إعادة التشغيل أو بين نسخ الخادم المتعددة. تُحد طلبات التفسير الجديدة لكل مستخدم بأربع محاولات في الدقيقة لكل نسخة.
+After deployment, sign in with a test account, complete a task, refresh, and verify that the saved state returns. Open the reader and check that the daily API responds for the signed-in account.
 
-رخصة الشفرة [MIT](LICENSE). راجع [إشعارات المكونات](THIRD_PARTY_NOTICES.md). لا تشمل الرخصة شعار المنظمة أو محتوى المصادر الخارجية.
+## License and attribution
 
-## سجل الترتيب
-
-طبّق `supabase/migrations/004_history.sql` مرة واحدة بعد الترحيل الثالث. يختار المشرف التاريخ من صفحة الترتيب. تثبت نقاط اليوم عند الساعة 01:00 بتوقيت المغرب وتُعرض الأسماء الحالية. لا تُنسخ تفاصيل القراءة إلى السجل. تعاد حسابات الأيام السابقة من سجلات الإنجاز المتبقية وقد تختلف عند حذف مهام قبل تثبيت الترحيل.
-
-## الملاحظات والتركيز
-
-طبّق `supabase/migrations/005_feedback.sql` بعد الترحيل الرابع. تظهر أسماء المشاركين للأعضاء في ترتيب اليوم فقط. لا يظهر المشرف العام في قوائم الآخرين. من الملف الشخصي يمكن إرسال ملاحظة بالاسم إلى صندوق الإدارة المشترك.
-
-يحفظ مؤقت التركيز الوقت على الجهاز لكل حساب. تبدأ الجلسة افتراضيًا بـ25 دقيقة، والاستراحة القصيرة 5 دقائق والطويلة 15 دقيقة. لا تؤثر الجلسات على النقاط.
-
-## ردود الإدارة
-
-طبّق `supabase/migrations/006_replies.sql` بعد الترحيل الخامس. يمكن للمشرفين إرسال ردود متتابعة لكل ملاحظة من صندوق الإدارة. يظهر الرد باسم الإدارة في «ملاحظاتي والردود» في حساب المرسل فقط، ويستطيع المشرفون مراجعته.
-
-## قياس النشاط
-
-طبّق `supabase/migrations/007_activity.sql` بعد الترحيل السادس. يقتصر عرض البريد في الملاحظات وإحصائيات الاستخدام التفصيلية على المشرف العام. تُقدّر المدة في الصفحة النشطة فقط مع إيقاف الحساب بعد دقيقة من الخمول. يمكن أن تنقص المدة عند انقطاع الشبكة أو إغلاق الصفحة. لا تُرسل محتويات النقرات أو ضغطات المفاتيح.
-
-طبّق `supabase/migrations/008_feedback_history.sql` بعد الترحيل السابع للاحتفاظ بجميع الردود السابقة والجديدة. من «ملفي الشخصي» اختر «ملاحظاتي والردود» لمراجعة رسائلك. ومن «الإدارة» افتح «صندوق الملاحظات» ثم «ردّ برسالة» أو «إضافة ردّ آخر».
-
-## قاعة الدراسة وإحصائيات التركيز
-
-طبّق `supabase/migrations/009_study.sql` بعد الترحيل الثامن. بعد تطبيق الترحيل 012، تُحدّث القاعة الحضور كل 15 ثانية وتنتهي صلاحية الاتصال بعد 35 ثانية من آخر تحديث. تعرض كل صفحة حتى 6 متصلين بأسمائهم ورموزهم وحالة التركيز.
-
-تُحتسب الجلسات المكتملة بتاريخ انتهائها حسب توقيت المغرب. كل دقيقة تمنح نقطة تركيز وكل 150 نقطة ترفع المستوى، دون تغيير ترتيب المهام. يُعرض الرسم الأسبوعي من الإثنين إلى الأحد. لا تُسترجع مدد الجلسات السابقة التي لم تُسجّل.
-
-يتغيّر حديث اليوم عند منتصف الليل بتوقيت المغرب، ويختلف بين المجموعتين حسب اختيار التسجيل.
-
-## تذكيرات الأذكار والورد
-
-طبّق `supabase/migrations/010_reminders.sql` بعد الترحيل التاسع. تُحفظ القراءة لكل حساب بحسب تاريخ المتصفح، ويستمر احتساب الترتيب بتوقيت المغرب. تظهر بطاقات المهام غير المكتملة من 06:00 إلى ما قبل 09:00، ومن 18:00 إلى منتصف الليل، ويضاف سؤال الورد من 23:00. يفتح «نعم» تسجيل السورة والآيات، ويعرض «لا» نصف ربع الحزب بحسب عدد الآيات. هذا تقسيم تقريبي.
-
-يُحمّل ملف `public/data/adhkar.json` محليًا. استُخرجت الصيغ من [بيانات الأذكار](https://github.com/rn0x/Adhkar-json) مع معرّفات [حصن المسلم](https://www.hisnmuslim.com/api/ar/27.json). حُدّد تكرار «حسبي الله» بسبع مرات وفق النص بدل الحقل العددي.
-
-يجلب الخادم ربع الحزب بالرسم العثماني من AlQuran Cloud ويستخدم Quran.com عند التعذر. يُقسّم الربع بحسب عدد الآيات، وتُضاف الآية الزائدة إلى النصف الأول. هذا تقريب لا يضمن مطابقة مواضع الأثمان في المصحف. يتقدم المؤشر بعد إتمام الورد المقترح فقط، مرة واحدة في اليوم، ويعود إلى 1 بعد 480.
-
-تظهر وقفة نهاية اليوم للأعضاء فقط ابتداءً من الساعة 22:00 بالتوقيت المحلي. تُحفظ الإجابات في صندوق الملاحظات الخاص، ويُحفظ قرار التخطي أو الإرسال في المتصفح لكل حساب وتاريخ. يعرض الملف الشخصي إحصائيات جلسات التركيز المكتملة وإنجاز المهام اليومي.
-
-## بداية يوم الترتيب وخط القراءة
-
-بعد الترحيل 011، طبّق `supabase/migrations/012_clock_room.sql` مع تحديث الواجهة. تُحفظ النقاط عند كل إنجاز، وتبقى الفترة من 00:00 إلى 00:59 ضمن اليوم السابق بتوقيت المغرب. تبقى أوقات التذكير حسب المتصفح.
-
-تعتمد شاشة ورد قبل النوم على [Bouazzi Maghribi](https://github.com/aleftypefoundry/bouazzi-maghribi) و[Amiri Quran](https://github.com/google/fonts/tree/main/ofl/amiriquran) لعلامات الضبط الإضافية. تراخيص الخطين في مجلد public. لم يتغيّر مصدر الآيات أو ترقيمها.
+Orema's application code is available under the [MIT License](LICENSE). The Quran text, fonts, illustrations, and other third-party materials have separate terms. Review the [third-party notices](THIRD_PARTY_NOTICES.md) and [Warsh license](public/Warsh-LICENSE.txt) before redistributing them.
