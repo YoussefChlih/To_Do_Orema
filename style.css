@@ -1368,3 +1368,6 @@ body:has(dialog[open]) {
 .engagement label:last-child progress {
   accent-color: var(--primary);
 }
+
+#personalChecklist { margin-block: 1rem; padding: 1rem; border-inline-start: 4px solid var(--ink); }
+[data-style=flower] #personalChecklist { border-inline-start: 1px solid var(--border); border-block-start: 4px solid var(--ink); }
