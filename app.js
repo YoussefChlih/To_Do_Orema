@@ -10,6 +10,7 @@ import {
 } from "./src/profile.js";
 import "./src/profile.css";
 import { scoreDay } from "./src/score-day.js";
+import { showArabicDay } from "./src/arabic-day.js";
 import { participation } from "./src/participation.js";
 import {
   localDay,
@@ -659,8 +660,8 @@ function tasks() {
  <section class="scene"><span>${icon("calendar-days")}${date}</span><h1>${num(n * 10)} <small>نقطة اليوم</small></h1>
  <div class="track"><div style="width:${total ? (n / total) * 100 : 0}%"></div></div>
  <p>${progressLabel(n, total)}</p></section>
- <section class="list"><div id="recapSlot"></div><div id="reminders" dir="rtl"></div><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
- <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div><details id="personalChecklist" class="card personalTasks"><summary>مهامي الشخصية</summary><div></div></details></section>
+ <section class="list"><div id="recapSlot"></div><div id="reminders" dir="rtl"></div><div id="arabicDaySlot"></div><details id="personalChecklist" class="card personalTasks"><summary>مهامي الشخصية</summary><div></div></details><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
+ <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
  <aside id="quote" class="card"></aside></div>`;
 }
 
@@ -899,7 +900,7 @@ async function activityReport() {
 }
 function admin() {
   const people = data.people;
-  return `<section class="panel">${owner() ? btn("dashboard", "لوحة الإدارة", "shield-check", "primary wide") : ""}${btn("inbox", "صندوق الملاحظات", "message-square", "wide")}${owner() ? btn("activity", "نشاط المنصة", "calendar-days", "wide") : ""}<div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
+  return `<section class="panel">${owner() ? btn("dashboard", "لوحة الإدارة", "shield-check", "primary wide") : ""}${btn("inbox", "صندوق الملاحظات", "message-square", "wide")}${btn("staffTasks", "مهام المستخدمين الشخصية", "list-checks", "wide")}${owner() ? btn("activity", "نشاط المنصة", "calendar-days", "wide") : ""}<div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
  <div class="card rows">${data.tasks.map((t) => `<div class="line manage"><b>${esc(t.title)}</b>${btn("edit-" + t.id, "تعديل", "pencil", "round")}${btn("remove-" + t.id, "حذف", "trash-2", "round")}</div>`).join("")}</div>
  <h2>إحصائيات اليوم</h2>
  ${(owner() ? ["admin", "member"] : ["member"])
@@ -957,6 +958,7 @@ function render() {
         : page === "focus"
           ? timerView() + roomView()
           : admin();
+  showArabicDay($("#arabicDaySlot"));
   const personalChecklist = $("#personalChecklist");
   if (personalChecklist)
     personalChecklist.ontoggle = async () => {
@@ -1140,6 +1142,22 @@ document.addEventListener("click", async (e) => {
     history.pushState(null, "", "/admin");
     page = "dashboard";
     return render();
+  }
+  if (a === "staffTasks" && staff()) {
+    open(
+      "مهام المستخدمين الشخصية",
+      '<div id="staffPersonalReport" aria-live="polite">جارٍ التحميل…</div>',
+    );
+    const host = $("#staffPersonalReport");
+    import("./src/personal-tasks.js")
+      .then(({ showStaffPersonalTasks }) => {
+        if (host.isConnected && staff())
+          showStaffPersonalTasks(host, id || null);
+      })
+      .catch(() => {
+        if (host.isConnected) host.textContent = "تعذّر تحميل التقرير.";
+      });
+    return;
   }
   if (a === "inbox") return inbox();
   if (a === "older") return inbox(+id, personal);
@@ -1731,6 +1749,7 @@ function nightDua() {
 }
 modal.addEventListener("close", nightDua);
 function refreshDay() {
+  if (!document.hidden) showArabicDay($("#arabicDaySlot"));
   if (!document.hidden && data && quoteDay !== scoreDay(new Date(), 0)) {
     hadith = null;
     quote();
