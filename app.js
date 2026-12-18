@@ -900,7 +900,7 @@ async function activityReport() {
 }
 function admin() {
   const people = data.people;
-  return `<section class="panel">${owner() ? btn("dashboard", "لوحة الإدارة", "shield-check", "primary wide") : ""}${btn("inbox", "صندوق الملاحظات", "message-square", "wide")}${btn("staffTasks", "مهام المستخدمين الشخصية", "list-checks", "wide")}${owner() ? btn("activity", "نشاط المنصة", "calendar-days", "wide") : ""}<div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
+  return `<section class="panel">${owner() ? btn("dashboard", "لوحة الإدارة", "shield-check", "primary wide") : ""}${btn("inbox", "صندوق الملاحظات", "message-square", "wide")}${btn("staffTasks", "إحصاءات المستخدمين", "list-checks", "wide")}${owner() ? btn("activity", "نشاط المنصة", "calendar-days", "wide") : ""}<div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
  <div class="card rows">${data.tasks.map((t) => `<div class="line manage"><b>${esc(t.title)}</b>${btn("edit-" + t.id, "تعديل", "pencil", "round")}${btn("remove-" + t.id, "حذف", "trash-2", "round")}</div>`).join("")}</div>
  <h2>إحصائيات اليوم</h2>
  ${(owner() ? ["admin", "member"] : ["member"])
@@ -1145,11 +1145,11 @@ document.addEventListener("click", async (e) => {
   }
   if (a === "staffTasks" && staff()) {
     open(
-      "مهام المستخدمين الشخصية",
+      "إحصاءات المستخدمين",
       '<div id="staffPersonalReport" aria-live="polite">جارٍ التحميل…</div>',
     );
     const host = $("#staffPersonalReport");
-    import("./src/personal-tasks.js")
+    import("./src/staff-task-stats.js")
       .then(({ showStaffPersonalTasks }) => {
         if (host.isConnected && staff())
           showStaffPersonalTasks(host, id || null);

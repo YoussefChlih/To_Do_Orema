@@ -237,6 +237,35 @@ try {
         },
       });
     }
+    if (r.request().url().endsWith("/staff_task_statistics")) {
+      assert.equal(state.role, "admin");
+      const args = r.request().postDataJSON();
+      return r.fulfill({
+        json: args.subject
+          ? {
+              activity: [{ day: "2026-12-17", count: 3 }],
+              items: [
+                {
+                  title: "Review chapter",
+                  created_at: "2026-12-17T12:00Z",
+                  completed_at: "2026-12-17T13:00Z",
+                },
+              ],
+            }
+          : [
+              {
+                id: "sample",
+                name: "Sample member",
+                role: "member",
+                created: 4,
+                cohort_done: 3,
+                completed: 3,
+                active_days: 1,
+                streak: 1,
+              },
+            ],
+      });
+    }
     if (r.request().url().endsWith("/admin_dashboard")) {
       dashboardRequests++;
       assert.equal(state.role, "superadmin");
@@ -679,6 +708,17 @@ try {
   await p.waitForSelector(".rank:has-text('أحمد')");
   await p.waitForSelector("main:not([aria-busy])");
   await click("admin");
+  await click("staffTasks");
+  await p.waitForSelector('.staffStatsTable td:has-text("75%")');
+  await p.click("[data-sort=completed]");
+  await p.click("[data-user=sample]");
+  await p.waitForSelector('.staffStatsDetail li:has-text("Review chapter")');
+  assert.equal(await p.locator(".staffHeatmap span").count(), 30);
+  await p.selectOption(".staffStats select", "7");
+  await p.waitForFunction(
+    () => document.querySelectorAll(".staffHeatmap span").length === 7,
+  );
+  await click("close");
   await click("inbox");
   await p.waitForSelector("[data-thread]");
   assert.equal(await p.locator("[data-act=removeFeedback-1]").count(), 0);
