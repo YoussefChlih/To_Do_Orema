@@ -22,7 +22,7 @@ Chart.register(
   Tooltip,
 );
 
-export function drawFocus(canvas, values) {
+export function drawFocus(canvas, values, unit = "دقيقة") {
   const css = getComputedStyle(canvas);
   const color = (name) => css.getPropertyValue("--" + name).trim();
   const ink = color("ink"),
@@ -66,7 +66,7 @@ export function drawFocus(canvas, values) {
         tooltip: {
           rtl: true,
           displayColors: false,
-          callbacks: { label: (c) => c.parsed.y + " دقيقة" },
+          callbacks: { label: (c) => c.parsed.y + " " + unit },
         },
       },
       scales: {

@@ -181,6 +181,17 @@ let data,
   mode = "login";
 const staff = () => ["admin", "superadmin"].includes(data?.role);
 const owner = () => data?.role === "superadmin";
+const dashboardPath = () => location.pathname.replace(/\/$/, "") === "/admin";
+let dashboardCleanup;
+function releaseDashboard() {
+  dashboardCleanup?.();
+  dashboardCleanup = undefined;
+}
+window.addEventListener("popstate", () => {
+  if (!data) return;
+  page = dashboardPath() && owner() ? "dashboard" : "tasks";
+  render();
+});
 function toast(text) {
   const el = $("#toast");
   el.textContent = text;
@@ -510,7 +521,17 @@ async function sync(op = "state", args = {}) {
       if (!modal.querySelector(".reader")) modal.close();
       fetchQuote();
     }
-    if (!staff() && page === "admin") page = "tasks";
+    if (dashboardPath()) {
+      if (owner()) page = "dashboard";
+      else {
+        history.replaceState(null, "", "/");
+        page = "tasks";
+      }
+    } else if (
+      (!staff() && page === "admin") ||
+      (page === "dashboard" && !owner())
+    )
+      page = "tasks";
     if (
       page === "tasks" &&
       previous?.day === data.day &&
@@ -866,7 +887,7 @@ async function activityReport() {
 }
 function admin() {
   const people = data.people;
-  return `<section class="panel">${btn("inbox", "صندوق الملاحظات", "message-square", "wide")}${owner() ? btn("activity", "نشاط المنصة", "calendar-days", "wide") : ""}<div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
+  return `<section class="panel">${owner() ? btn("dashboard", "لوحة الإدارة", "shield-check", "primary wide") : ""}${btn("inbox", "صندوق الملاحظات", "message-square", "wide")}${owner() ? btn("activity", "نشاط المنصة", "calendar-days", "wide") : ""}<div class="line"><h2>إدارة المهام</h2>${btn("add", "مهمة جديدة", "plus", "primary")}</div>
  <div class="card rows">${data.tasks.map((t) => `<div class="line manage"><b>${esc(t.title)}</b>${btn("edit-" + t.id, "تعديل", "pencil", "round")}${btn("remove-" + t.id, "حذف", "trash-2", "round")}</div>`).join("")}</div>
  <h2>إحصائيات اليوم</h2>
  ${(owner() ? ["admin", "member"] : ["member"])
@@ -897,7 +918,24 @@ function navigation(active) {
     .join("");
 }
 function render() {
-  nav.innerHTML = navigation(page);
+  releaseDashboard();
+  nav.innerHTML = navigation(page === "dashboard" ? "admin" : page);
+  if (page === "dashboard" && owner()) {
+    main.innerHTML =
+      '<section id="ownerDashboard" dir="rtl"><p>جارٍ تحميل لوحة الإدارة…</p></section>';
+    const host = $("#ownerDashboard"),
+      version = epoch;
+    import("./src/admin-dashboard.js")
+      .then(({ mountDashboard, clearDashboard }) => {
+        if (version !== epoch || !host.isConnected || !owner()) return;
+        mountDashboard(host);
+        dashboardCleanup = clearDashboard;
+      })
+      .catch(() => {
+        if (host.isConnected) host.textContent = "تعذّر تحميل لوحة الإدارة.";
+      });
+    return;
+  }
   $("#tools [data-act=profile]")?.remove();
   main.innerHTML =
     page === "tasks"
@@ -1065,6 +1103,16 @@ document.addEventListener("click", async (e) => {
   }
   if (a === "mine") return inbox(null, true);
   if (a === "activity") return activityReport();
+  if (a === "dashboardTasks" && owner()) {
+    history.pushState(null, "", "/");
+    page = "admin";
+    return render();
+  }
+  if (a === "dashboard" && owner()) {
+    history.pushState(null, "", "/admin");
+    page = "dashboard";
+    return render();
+  }
   if (a === "inbox") return inbox();
   if (a === "older") return inbox(+id, personal);
   if (a === "removeFeedback" && owner() && !personal) {
@@ -1157,6 +1205,7 @@ document.addEventListener("click", async (e) => {
   if (a === "refresh") return sync();
   if (a === "retry") return fetchQuote();
   if (["tasks", "board", "admin", "focus"].includes(a)) {
+    if (dashboardPath()) history.pushState(null, "", "/");
     if (a === "focus") cancelRead();
     if (page !== a) {
       page = a;
@@ -1430,6 +1479,7 @@ db.auth.onAuthStateChange((evt, session) => {
   user = session?.user;
   choice = null;
   if (evt !== "PASSWORD_RECOVERY" && session?.user.id === account) return;
+  releaseDashboard();
   cancelRead();
   inboxVersion++;
   personal = false;

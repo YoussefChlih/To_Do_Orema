@@ -45,7 +45,9 @@ try {
           body: "window.insightsLoaded = true;",
         });
       }
-      const file = files.get(u.pathname === "/" ? "/index.html" : u.pathname);
+      const file = files.get(
+        ["/", "/admin"].includes(u.pathname) ? "/index.html" : u.pathname,
+      );
       return u.origin === "http://127.0.0.1:4184" && file
         ? r.fulfill({ path: file, ...(u.pathname === "/" ? { headers } : {}) })
         : r.abort();
@@ -66,6 +68,7 @@ try {
       );
     }
   });
+  let dashboardRequests = 0;
   let deletedThread = false;
   let legacy = false,
     alreadySent = true;
@@ -208,6 +211,18 @@ try {
               })),
         },
       });
+    if (r.request().url().endsWith("/admin_dashboard")) {
+      dashboardRequests++;
+      assert.equal(state.role, "superadmin");
+      return r.fulfill({
+        json: {
+          users: 27,
+          active: 18,
+          pending: 4,
+          days: [{ date: "2026-12-17", active: 18, minutes: 60 }],
+        },
+      });
+    }
     if (r.request().url().endsWith("/feedback_sent_today")) {
       assert.equal(r.request().postDataJSON().expected, profile.id);
       return r.fulfill({ json: alreadySent });
@@ -961,6 +976,18 @@ try {
   await click("focus");
   await p.waitForSelector("dialog[open] .studyDua");
   await p.click(".studyDua .primary");
+  for (const role of ["member", "admin", "superadmin"]) {
+    state.role = role;
+    await p.goto("http://127.0.0.1:4184/admin");
+    await p.waitForSelector(
+      role === "superadmin" ? ".ownerTrend canvas[data-samples]" : ".task",
+    );
+    assert.equal(
+      new URL(p.url()).pathname,
+      role === "superadmin" ? "/admin" : "/",
+    );
+    assert.equal(dashboardRequests, role === "superadmin" ? 1 : 0);
+  }
   assert.deepEqual(errors, []);
   console.log("Mobile and desktop smoke passed");
 } finally {
