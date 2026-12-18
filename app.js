@@ -276,6 +276,7 @@ function profile() {
   <div class="profileBody">
   <div class="profileSwitch" role="group" aria-label="أقسام الملف الشخصي">
     <button type="button" data-panel="today" aria-pressed="true">إنجازي</button>
+    <button type="button" data-panel="personal" aria-pressed="false">مهامي الخاصة</button>
     <button type="button" data-panel="focus" aria-pressed="false">التركيز</button>
     <button type="button" data-panel="account" aria-pressed="false">حسابي</button>
   </div>
@@ -287,6 +288,7 @@ function profile() {
   ${left.length ? `<details class="remaining"><summary>المهام المتبقية (${left.length})</summary><ul>${left.map((t) => "<li>" + esc(t.title) + "</li>").join("")}</ul></details>` : ""}
   <section id="myScores">جارٍ تحميل النقاط…</section><small>يبدأ يوم جديد للمهام الساعة 01:00 بتوقيت المغرب.</small></details>
   </div>
+  <section id="personalPanel" hidden><div id="personalStats"></div></section>
   <section id="focusPanel" hidden><div id="studyStats"></div></section>
   <section id="accountPanel" hidden><b>${role}</b><h4>البريد الإلكتروني</h4><bdi dir="ltr">${esc(user.email)}</bdi>
   ${canWriteJournal() ? btn("journal", "كيف كان يومك؟", "calendar-days", "wide") : ""}
@@ -305,6 +307,16 @@ function profile() {
         $("#" + option.dataset.panel + "Panel").hidden = !selected;
       }
       modal.scrollTop = 0;
+      if (button.dataset.panel === "personal") {
+        const host = $("#personalStats");
+        import("./src/personal-tasks.js")
+          .then(({ showPersonalStats }) => {
+            if (host.isConnected) showPersonalStats(host);
+          })
+          .catch(() => {
+            if (host.isConnected) host.textContent = "تعذّر تحميل الإحصاءات.";
+          });
+      }
       if (button.dataset.panel === "focus" && !$("#studyStats").hasChildNodes())
         profileStats();
     };
@@ -648,7 +660,7 @@ function tasks() {
  <div class="track"><div style="width:${total ? (n / total) * 100 : 0}%"></div></div>
  <p>${progressLabel(n, total)}</p></section>
  <section class="list"><div id="recapSlot"></div><div id="reminders" dir="rtl"></div><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
- <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
+ <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div><details id="personalChecklist" class="card personalTasks"><summary>مهامي الشخصية</summary><div></div></details></section>
  <aside id="quote" class="card"></aside></div>`;
 }
 
@@ -945,6 +957,22 @@ function render() {
         : page === "focus"
           ? timerView() + roomView()
           : admin();
+  const personalChecklist = $("#personalChecklist");
+  if (personalChecklist)
+    personalChecklist.ontoggle = async () => {
+      if (!personalChecklist.open || personalChecklist.dataset.loaded) return;
+      personalChecklist.dataset.loaded = "true";
+      const host = personalChecklist.lastElementChild;
+      host.textContent = "جارٍ التحميل…";
+      try {
+        const { mountPersonalTasks } = await import("./src/personal-tasks.js");
+        if (host.isConnected) mountPersonalTasks(host);
+      } catch {
+        delete personalChecklist.dataset.loaded;
+        if (host.isConnected)
+          host.textContent = "تعذّر تحميل القائمة. أغلق القسم وافتحه مجددًا.";
+      }
+    };
   mountTimer();
   mountReminders();
   displayCheckIn();

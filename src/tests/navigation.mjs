@@ -68,6 +68,7 @@ try {
       );
     }
   });
+  const personalItems = [];
   let dashboardRequests = 0;
   let deletedThread = false;
   let legacy = false,
@@ -211,6 +212,31 @@ try {
               })),
         },
       });
+    if (r.request().url().endsWith("/personal_tasks")) {
+      const args = r.request().postDataJSON();
+      if (args.operation === "add")
+        personalItems.push({
+          id: "demo",
+          title: args.task_title,
+          completed_at: null,
+        });
+      if (args.operation === "edit") personalItems[0].title = args.task_title;
+      if (args.operation === "check")
+        personalItems[0].completed_at = args.done
+          ? "2026-12-17T10:00:00Z"
+          : null;
+      if (args.operation === "delete") personalItems.pop();
+      const completed = personalItems.filter((t) => t.completed_at).length;
+      return r.fulfill({
+        json: {
+          items: personalItems,
+          pending: personalItems.length - completed,
+          completed,
+          week: completed,
+          today: completed,
+        },
+      });
+    }
     if (r.request().url().endsWith("/admin_dashboard")) {
       dashboardRequests++;
       assert.equal(state.role, "superadmin");
@@ -976,6 +1002,27 @@ try {
   await click("focus");
   await p.waitForSelector("dialog[open] .studyDua");
   await p.click(".studyDua .primary");
+  await click("tasks");
+  await p.click("#personalChecklist summary");
+  await p.waitForSelector("#personalChecklist [type=submit]:enabled");
+  await p.fill("#personalTitle", "مراجعة الفصل");
+  await p.click("#personalChecklist [type=submit]");
+  await p.click("[data-personal=edit]");
+  await p.fill("#personalTitle", "مراجعة الفصل الأول");
+  await p.click("#personalChecklist [type=submit]");
+  await p.waitForSelector('.personalCheck:has-text("مراجعة الفصل الأول")');
+  await p.click(".personalCheck");
+  await p.waitForSelector("#personalChecklist details summary");
+  await click("profile");
+  await p.click("[data-panel=personal]");
+  await p.waitForSelector('.personalHistory:has-text("مراجعة الفصل الأول")');
+  assert.deepEqual(await p.locator(".personalMetrics dd").allTextContents(), [
+    "0",
+    "1",
+    "1",
+    "1",
+  ]);
+  await click("close");
   for (const role of ["member", "admin", "superadmin"]) {
     state.role = role;
     await p.goto("http://127.0.0.1:4184/admin");

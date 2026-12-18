@@ -1,0 +1,98 @@
+.personalHeader {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.personalHeader h2 {
+  margin: 0;
+}
+.personalHeader small {
+  padding: 0.1rem 0.55rem;
+  background: var(--tint);
+  color: var(--ink);
+  border-radius: 999px;
+}
+.personalForm {
+  margin-block: 0.65rem;
+}
+.personalForm div {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.personalForm input {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+.personalStatus:empty {
+  display: none;
+}
+.personalList,
+.personalHistory {
+  padding: 0;
+  list-style: none;
+}
+.personalList li,
+.personalHistory li {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.personalActions {
+  display: flex;
+  margin-inline-start: auto;
+}
+.personalCheck {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  text-align: start;
+  flex: 1;
+  min-width: 8rem;
+  border: 0;
+  background: transparent;
+}
+.personalCheck bdi,
+.personalHistory bdi {
+  overflow-wrap: anywhere;
+}
+.personalCheck span {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex-shrink: 0;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+}
+[data-style="flower"] .personalCheck span {
+  border-radius: 50%;
+  background: var(--tint);
+}
+.personalCheck[aria-pressed="true"] bdi {
+  text-decoration: line-through;
+}
+.personalMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+.personalMetrics div {
+  padding: 0.65rem;
+  background: var(--tint);
+  border-radius: var(--radius);
+}
+.personalMetrics dd {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 750;
+  color: var(--ink);
+}
+.personalHistory li {
+  justify-content: space-between;
+}
