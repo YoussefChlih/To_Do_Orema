@@ -137,7 +137,7 @@ export function mountDashboard(root) {
             "دقائق التركيز",
             data.focus.reduce((n, v) => n + Number(v.minutes), 0),
           )}${metric("الملاحظات", data.feedback)}</div>
-          <button type="button" data-act="staffTasks-${safe(subject)}">المهام الشخصية والإحصاءات</button><div class="ownerTrend"></div><h2>نقاط المهام</h2>${table(
+          <button type="button" data-act="staffTasks-${safe(subject)}">إحصاءات المستخدم</button><div class="ownerTrend"></div><h2>نقاط المهام</h2>${table(
             ["التاريخ", "النقاط"],
             data.tasks.map((v) => [safe(v.date), safe(v.points)]),
           )}`;

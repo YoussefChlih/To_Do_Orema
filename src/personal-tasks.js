@@ -78,7 +78,7 @@ export function mountPersonalTasks(host) {
   let data,
     editing = null,
     busy = false;
-  host.innerHTML = `<div class="personalHeader"><h2>مهامي الشخصية</h2><small>يمكن للمشرفين الاطّلاع على مهامك وإحصاءاتك.</small></div>
+  host.innerHTML = `<div class="personalHeader"><h2>مهامي الشخصية</h2></div>
     <form method="post" action="/" class="personalForm">
       <label for="personalTitle">عنوان المهمة</label>
       <div><input id="personalTitle" name="title" required maxlength="120" placeholder="مثال: مراجعة المحاضرة">
@@ -190,48 +190,4 @@ export function mountPersonalTasks(host) {
     );
   };
   load();
-}
-
-export async function showStaffPersonalTasks(host, subject) {
-  if (subject) {
-    await renderStaffReport(host, subject);
-    return;
-  }
-  try {
-    const people = await unwrap(db.rpc("staff_personal_tasks"));
-    if (!host.isConnected) return;
-    host.innerHTML = `<label>المستخدم
-      <select><option value="">اختر مستخدمًا</option>
-      ${people.map((user) => `<option value="${safe(user.id)}">${safe(user.name)} · ${user.role === "member" ? "عضو" : "مشرف"} · ${safe(user.id.slice(0, 8))}</option>`).join("")}
-      </select></label><section aria-live="polite"></section>`;
-    const result = host.querySelector("section");
-    host.querySelector("select").onchange = (event) => {
-      // Replacing the result node invalidates any earlier request.
-      const next = result.cloneNode(false);
-      host.querySelector("section").replaceWith(next);
-      if (event.target.value) renderStaffReport(next, event.target.value);
-    };
-  } catch {
-    if (host.isConnected) host.textContent = "تعذّر تحميل المستخدمين.";
-  }
-}
-
-async function renderStaffReport(host, subject) {
-  host.textContent = "جارٍ تحميل المهام والإحصاءات…";
-  try {
-    const data = await unwrap(db.rpc("staff_personal_tasks", { subject }));
-    if (!host.isConnected) return;
-    host.innerHTML =
-      stats(data) +
-      `<ul class="personalHistory">${
-        data.items
-          .map(
-            (task) =>
-              `<li><bdi>${safe(task.title)}</bdi><small>${task.completed_at ? "أُنجزت في " + date.format(new Date(task.completed_at)) : "بانتظار الإنجاز"}</small></li>`,
-          )
-          .join("") || "<li>لا توجد مهام شخصية.</li>"
-      }</ul>`;
-  } catch {
-    if (host.isConnected) host.textContent = "تعذّر تحميل المهام والإحصاءات.";
-  }
 }

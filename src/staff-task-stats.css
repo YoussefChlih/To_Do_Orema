@@ -1,0 +1,88 @@
+dialog:has(.staffStats) {
+  width: min(96vw, 1200px);
+}
+.staffStatsFilters {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+.staffStatsFilters label {
+  flex: 1 1 12rem;
+}
+.staffStatsFilters select {
+  width: 100%;
+}
+.staffStatsGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 1rem;
+}
+.staffStatsTable,
+.staffStatsDetail {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.65rem;
+}
+.staffStatsTable {
+  overflow: auto;
+  align-self: start;
+}
+.staffStatsTable table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+.staffStatsTable th,
+.staffStatsTable td {
+  text-align: start;
+  border-bottom: 1px solid var(--border);
+  padding: 0.35rem;
+}
+.staffStatsTable th {
+  background: var(--surface-secondary);
+}
+.staffStatsTable th button {
+  background: transparent;
+  border: 0;
+  text-align: start;
+}
+.staffStatsTable tr.selected {
+  background: var(--tint);
+}
+.staffStatsDetail h3,
+.staffStatsDetail h4 {
+  margin-block: 0.5rem;
+}
+.staffStatsDetail bdi {
+  overflow-wrap: anywhere;
+}
+.staffHeatmap {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 3px;
+  margin-block: 0.7rem;
+}
+.staffHeatmap span {
+  border-radius: 3px;
+  aspect-ratio: 1;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border);
+}
+.staffHeatmap [data-level="1"] {
+  background: color-mix(in srgb, var(--ink) 30%, var(--surface));
+}
+.staffHeatmap [data-level="2"] {
+  background: color-mix(in srgb, var(--ink) 65%, var(--surface));
+}
+.staffHeatmap [data-level="3"] {
+  background: var(--ink);
+}
+@media (max-width: 760px) {
+  .staffStatsGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .staffStatsTable table {
+    min-width: 510px;
+  }
+}
