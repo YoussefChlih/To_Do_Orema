@@ -1,0 +1,57 @@
+.examAdvice {
+  margin-block: 1rem;
+  padding: clamp(0.8rem, 3vw, 1.3rem);
+  border-block-start: 4px solid var(--accent, #a66c20);
+  background: var(--surface);
+}
+.examAdvice h2 {
+  margin: 0 0 0.85rem;
+  color: var(--ink);
+  font-size: 1.15rem;
+  line-height: 1.55;
+}
+.examAdvice details {
+  padding: 0.18rem 0.7rem;
+  border-radius: 0.6rem;
+  background: var(--surface-secondary);
+}
+.examAdvice details + details {
+  margin-block-start: 0.5rem;
+}
+.examAdvice summary {
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 750;
+  padding-block: 0.65rem;
+}
+.examAdvice p {
+  margin: 0.4rem 0 0.75rem;
+  line-height: 1.85;
+}
+.examAdvice .examAction {
+  font-weight: 700;
+}
+.examAdvice blockquote {
+  margin: 0.5rem 0 0.8rem;
+  padding: 0.6rem 0.8rem;
+  border-inline-start: 3px solid var(--ink);
+  background: var(--tint);
+  line-height: 1.85;
+}
+.examAdvice cite {
+  display: block;
+  font-style: normal;
+  font-size: 0.85em;
+}
+.examAdvice .examBlessing {
+  margin: 0.8rem 0 0;
+  color: var(--ink);
+}
+[data-style="flower"] .examAdvice {
+  border-block-start-color: var(--ink);
+  border-radius: var(--radius);
+}
+[data-style="flower"] .examAdvice details {
+  background: var(--tint);
+  border-radius: 1rem;
+}
