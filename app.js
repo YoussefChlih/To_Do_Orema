@@ -10,6 +10,7 @@ import {
 } from "./src/profile.js";
 import "./src/profile.css";
 import { scoreDay } from "./src/score-day.js";
+import { examAdvice } from "./src/exam-advice.js";
 import { showArabicDay } from "./src/arabic-day.js";
 import { participation } from "./src/participation.js";
 import {
@@ -731,7 +732,7 @@ function tasks() {
  <section class="scene"><span>${icon("calendar-days")}${date}</span><h1>${num(n * 10)} <small>نقطة اليوم</small></h1>
  <div class="track"><div style="width:${total ? (n / total) * 100 : 0}%"></div></div>
  <p>${progressLabel(n, total)}</p></section>
- <section class="list"><div id="recapSlot"></div><div id="reminders" dir="rtl"></div><div id="arabicDaySlot"></div><details id="personalChecklist" class="card personalTasks"><summary>مهامي الشخصية</summary><div></div></details><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
+ <section class="list"><div id="recapSlot"></div><div id="reminders" dir="rtl"></div><div id="arabicDaySlot"></div>${examAdvice}<details id="personalChecklist" class="card personalTasks"><summary>مهامي الشخصية</summary><div></div></details><div class="line"><h2>مهامي اليوم</h2><small>${icon("star")} 10 نقاط لكل مهمة</small></div>
  <div class="card rows">${data.tasks.map(row).join("") || "<p>لم تُضف مهام بعد</p>"}</div></section>
  <aside id="quote" class="card"></aside></div>`;
 }
