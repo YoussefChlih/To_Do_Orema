@@ -874,14 +874,14 @@ try {
   await p.click(".profileNav [data-act=tasks]");
   await p.waitForSelector("dialog", { state: "hidden" });
   legacy = false;
-  await at(19, 59);
+  await at(18, 59);
   await p.evaluate(() => {
     localStorage.removeItem("orema-checkin-test-sent");
     window.dispatchEvent(new Event("focus"));
   });
   assert.equal(await p.locator("#journal").count(), 0);
   alreadySent = false;
-  await at(20, 0);
+  await at(19, 0);
   await p.evaluate(() => window.dispatchEvent(new Event("focus")));
   await p.waitForSelector("#journal");
   await click("close");
