@@ -73,6 +73,7 @@ try {
   let deletedThread = false;
   let legacy = false,
     alreadySent = true;
+  let notificationRead = false;
   const comments = [];
   const errors = [];
   p.on("pageerror", (e) => {
@@ -278,6 +279,25 @@ try {
         },
       });
     }
+    if (r.request().url().endsWith("/feedback_notifications")) {
+      const args = r.request().postDataJSON();
+      if (args.mark_read !== null) notificationRead = true;
+      return r.fulfill({
+        json: {
+          unread: notificationRead ? 0 : 1,
+          items: args.include_items
+            ? [
+                {
+                  id: 1,
+                  kind: "reply",
+                  created_at: "2026-12-18T12:00:00Z",
+                  read_at: notificationRead ? "2026-12-18T12:01:00Z" : null,
+                },
+              ]
+            : [],
+        },
+      });
+    }
     if (r.request().url().endsWith("/feedback_sent_today")) {
       assert.equal(r.request().postDataJSON().expected, profile.id);
       return r.fulfill({ json: alreadySent });
@@ -459,6 +479,11 @@ try {
   await p.click("button.primary");
   assert.equal((await signup).postDataJSON().data.gender, "female");
   await p.waitForSelector(".task");
+  await p.waitForSelector(".notificationCount");
+  await p.click("[data-act=feedbackNotifications]");
+  await p.click("[data-act=readNotification-1]");
+  await p.waitForSelector(".notificationCount", { state: "detached" });
+  await p.click("dialog [data-act=close]");
   await p.reload();
   await p.waitForSelector(".task");
   assert.equal(await p.locator("[name=gender]").count(), 0);

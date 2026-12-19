@@ -52,6 +52,7 @@ import {
   CircleUserRound,
   Timer,
   MessageSquare,
+  Bell,
   Trophy,
   ShieldCheck,
   Check,
@@ -127,6 +128,7 @@ const symbols = {
   CircleUserRound,
   Timer,
   MessageSquare,
+  Bell,
   Trophy,
   ShieldCheck,
   Check,
@@ -202,6 +204,73 @@ function toast(text) {
 let user, choice;
 const digits = (value) =>
   String(value).replace(/[٠-٩۰-۹]/g, (c) => c.charCodeAt(0) % 16);
+let notificationCheck = 0,
+  notificationRequest = 0,
+  notificationUnread = 0;
+function updateNotificationBadge() {
+  const button = $('[data-act="feedbackNotifications"]');
+  if (!button) return;
+  button.innerHTML =
+    icon("bell") +
+    (notificationUnread
+      ? `<span class="notificationCount">${num(notificationUnread)}</span>`
+      : "");
+  button.setAttribute(
+    "aria-label",
+    "الإشعارات · " + num(notificationUnread) + " غير مقروءة",
+  );
+}
+async function loadFeedbackNotifications(markRead = null, host = null) {
+  if (!account || (!host && Date.now() < notificationCheck)) return;
+  notificationCheck = Date.now() + 60000;
+  const version = epoch,
+    request = ++notificationRequest;
+  try {
+    const result = await unwrap(
+      db.rpc("feedback_notifications", {
+        mark_read: markRead,
+        include_items: Boolean(host),
+      }),
+    );
+    if (version !== epoch || request !== notificationRequest) return;
+    notificationUnread = result.unread;
+    updateNotificationBadge();
+    if (!host?.isConnected || !modal.open) return;
+    host.innerHTML =
+      (result.unread
+        ? btn("readNotifications", "تحديد الكل كمقروء", "", "link")
+        : "") +
+      (result.items.length
+        ? '<ul class="personalHistory">' +
+          result.items
+            .map(
+              (item) =>
+                "<li><div><strong>" +
+                (item.kind === "reply"
+                  ? "ردّ جديد على ملاحظتك"
+                  : "تمّت معالجة ملاحظتك") +
+                "</strong><br><small>" +
+                esc(stamp(item.created_at)) +
+                "</small></div>" +
+                (item.read_at
+                  ? ""
+                  : btn(
+                      "readNotification-" + item.id,
+                      "تحديد كمقروء",
+                      "check",
+                      "link",
+                    )) +
+                "</li>",
+            )
+            .join("") +
+          "</ul>"
+        : "<p>لا توجد إشعارات بعد.</p>") +
+      btn("mine", "عرض ملاحظاتي والردود", "message-square", "wide");
+  } catch {
+    if (version === epoch && host?.isConnected)
+      host.textContent = "تعذّر تحميل الإشعارات. حاول مجددًا.";
+  }
+}
 function tools() {
   root.dataset.theme = localStorage.theme || "light";
   root.dataset.style =
@@ -214,9 +283,11 @@ function tools() {
       dark ? "sun" : "moon",
       "round",
     ) +
+    (account ? btn("feedbackNotifications", "الإشعارات", "", "round") : "") +
     (account && !data
       ? btn("profile", "ملفي الشخصي", "circle-user-round", "round")
       : "");
+  updateNotificationBadge();
 }
 modal.addEventListener("close", () => {
   if (!modal.open) clearChart();
@@ -931,6 +1002,7 @@ function navigation(active) {
     .join("");
 }
 function render() {
+  loadFeedbackNotifications();
   releaseDashboard();
   nav.innerHTML = navigation(page === "dashboard" ? "admin" : page);
   if (page === "dashboard" && owner()) {
@@ -1130,6 +1202,19 @@ document.addEventListener("click", async (e) => {
     button.setAttribute("aria-expanded", String(!form.hidden));
     if (!form.hidden) form.querySelector("textarea").focus();
     return;
+  }
+  if (a === "feedbackNotifications") {
+    open(
+      "الإشعارات",
+      '<div id="feedbackNotifications" aria-live="polite">جارٍ التحميل…</div>',
+    );
+    return loadFeedbackNotifications(null, $("#feedbackNotifications"));
+  }
+  if (a === "readNotifications" || a === "readNotification") {
+    const host = $("#feedbackNotifications");
+    if (!host) return;
+    button.disabled = true;
+    return loadFeedbackNotifications(a === "readNotifications" ? 0 : id, host);
   }
   if (a === "mine") return inbox(null, true);
   if (a === "activity") return activityReport();
@@ -1538,6 +1623,8 @@ db.auth.onAuthStateChange((evt, session) => {
   lessonRequests.clear();
   $("#nightDua")?.remove();
   account = session?.user.id || "";
+  notificationCheck = 0;
+  notificationUnread = 0;
   studyUser(account);
   bindTimer(account);
   track(account);
@@ -1748,6 +1835,8 @@ function nightDua() {
 }
 modal.addEventListener("close", nightDua);
 function refreshDay() {
+  if (!document.hidden && !(modal.open && $("#feedbackNotifications")))
+    loadFeedbackNotifications();
   if (!document.hidden) showArabicDay($("#arabicDaySlot"));
   if (!document.hidden && data && quoteDay !== scoreDay(new Date(), 0)) {
     hadith = null;
