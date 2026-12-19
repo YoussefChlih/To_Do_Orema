@@ -52,7 +52,7 @@ Reminders follow the **device's local time**. A member travelling outside Morocc
 | 06:00–08:59 | Morning adhkar prompt if unfinished |
 | 18:00–23:59 | Evening adhkar prompt if unfinished |
 | From 19:00 | Daily recap with progress and rewards |
-| 20:00–22:59 | Daily member check-in popup if no feedback has been sent |
+| 19:00–23:59 | Daily member check-in popup if no feedback has been sent |
 | 23:00–23:59 | Closing prayer and a separate Quran prompt if reading is incomplete |
 
 The first Pomodoro visit each local day opens a study prayer. The closing prayer appears once while the app is visible during the 23:00 hour. Both use per-account browser storage. The prayers are inspired by [Twinkl’s study prayers](https://www.twinkl.ae/blog/studying-prayers-ar).

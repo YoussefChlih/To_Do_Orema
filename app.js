@@ -1579,8 +1579,7 @@ function checkinKey() {
 function canCheckIn() {
   return (
     canWriteJournal() &&
-    new Date().getHours() >= 20 &&
-    new Date().getHours() < 23 &&
+    new Date().getHours() >= 19 &&
     localStorage.getItem(checkinKey() + "-later") !== localDay()
   );
 }
