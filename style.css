@@ -1387,3 +1387,17 @@ body:has(dialog[open]) {
 [data-style="flower"] .arabicDayFlower { display: block; }
 [data-style="flower"] .arabicDay { border-inline-start: 1px solid var(--border); border-block-start: 4px solid var(--ink); }
 [data-style="flower"] .arabicDayLetter { border-radius: 50%; }
+
+[data-act="feedbackNotifications"] { position: relative; }
+.notificationCount {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-start: -3px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: .7rem;
+  line-height: 18px;
+}
