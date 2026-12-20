@@ -1,10 +1,14 @@
 import { db, unwrap } from "./services/supabase/client.js";
 import { drawFocus } from "./focus-chart.js";
+import { chapters } from "./passage.js";
 import "./admin-dashboard.css";
+import { summarizeReadings } from "./lifetime-readings.js";
 
 const labels = {
   overview: "نظرة عامة",
   users: "المستخدمون",
+  lifetime: "الترتيب التراكمي",
+  cumulative: "الإحصائيات التراكمية",
   tasks: "المهام",
   focus: "التركيز",
   feedback: "الملاحظات",
@@ -49,6 +53,9 @@ export function mountDashboard(root) {
     revision = 0,
     offset = 0,
     search = "",
+    cumulativeSort = "points",
+    cumulativePeople = [],
+    cumulativePerson,
     chart;
   dispose = () => {
     revision++;
@@ -64,6 +71,7 @@ export function mountDashboard(root) {
     <section class="ownerContent" aria-live="polite"></section></section></div>`;
   const content = root.querySelector(".ownerContent");
   const controls = root.querySelectorAll("[data-section]");
+  const periodControl = root.querySelector(".ownerHeading select");
   const metric = (name, value) =>
     `<div class="card ownerMetric"><span>${name}</span><strong>${safe(value)}</strong></div>`;
   const table = (
@@ -99,18 +107,161 @@ export function mountDashboard(root) {
     return `<form class="ownerSearch" method="post" action="/"><label>بحث<input type="search" name="q" maxlength="100" value="${safe(search)}"></label><button>بحث</button></form>
       <div class="line"><button data-offset="-25" ${offset === 0 ? "disabled" : ""}>السابق</button><button data-offset="25" ${count < 25 ? "disabled" : ""}>التالي</button></div>`;
   }
+  function showCumulativePeople() {
+    const sorted = [...cumulativePeople].sort(
+      (left, right) => right[cumulativeSort] - left[cumulativeSort],
+    );
+    content.innerHTML = `<h2>الإحصائيات منذ بداية التسجيل</h2>
+      <label>الترتيب حسب <select data-cumulative-sort>
+        <option value="points" ${cumulativeSort === "points" ? "selected" : ""}>مجموع النقاط</option>
+        <option value="active_days" ${cumulativeSort === "active_days" ? "selected" : ""}>أيام النشاط</option>
+      </select></label>${table(
+        ["المستخدم", "مجموع النقاط", "المهام اليومية المكتملة", "أيام النشاط"],
+        sorted.map((person) => [
+          `<button class="link" data-cumulative-person="${safe(person.id)}">${safe(person.name)}</button><small dir="ltr">${safe(person.email)}</small>`,
+          safe(person.points),
+          safe(person.daily_completed),
+          safe(person.active_days),
+        ]),
+      )}`;
+  }
+  function showCumulativePerson(person, data) {
+    const back = '<button data-cumulative-back>العودة إلى المقارنة</button>';
+    if (!data) {
+      content.innerHTML = `${back}<p>المستخدم غير متاح</p>`;
+      return;
+    }
+    content.innerHTML = `${back}<h2>${safe(person.name)}</h2>
+      <p><bdi>${safe(person.email)}</bdi> · ${role(person.role)}</p>
+      <div class="ownerMetrics">${metric("مجموع النقاط", person.points)}${metric("المهام اليومية المكتملة", person.daily_completed)}${metric("أيام النشاط", person.active_days)}</div>
+      <h3>السور المسجّلة</h3>${table(
+        ["السورة", "مرات القراءة", "نطاق الآيات وعددها"],
+        data.surahs.map((surah) => [
+          safe(chapters[surah.surah - 1]?.[0] ?? surah.surah),
+          safe(surah.readings),
+          surah.ranges.length
+            ? surah.ranges.map((range) => `<div><bdi>${safe(range.first_verse)}–${safe(range.last_verse)}</bdi> · ${safe(range.verses)} آية · ${safe(range.readings)} قراءة</div>`).join("")
+            : "غير مسجّل",
+        ]),
+      )}<h3>المهام الشخصية</h3>
+      <div class="ownerMetrics">${metric("المكتملة", data.personal.completed)}${metric("المعلّقة", data.personal.pending)}</div>
+      ${table(
+        ["العنوان", "الحالة", "تاريخ الإنجاز"],
+        data.personal.items.map((task) => [
+          safe(task.title),
+          task.completed_at ? "مكتملة" : "معلّقة",
+          when(task.completed_at),
+        ]),
+      )}`;
+  }
+  function showLifetime(host) {
+    let ranked;
+    let request = 0;
+
+    async function loadReport(subject = null) {
+      const version = ++request;
+      host.innerHTML = "<p>جارٍ تحميل السجل التراكمي…</p>";
+      try {
+        const data = subject || !ranked
+          ? await unwrap(db.rpc("admin_lifetime_member_stats", { subject }))
+          : ranked;
+        if (version !== request || !host.isConnected) return;
+
+        if (!subject) {
+          ranked = data;
+          host.innerHTML = `<h2>الترتيب التراكمي</h2>
+            <p>الترتيب حسب نقاط المهام اليومية منذ بداية السجل. يتشارك المتعادلون المركز نفسه.</p>
+            ${table(["المركز", "المستخدم", "الدور", "إجمالي النقاط", "أيام تسجيل النقاط"],
+              ranked.map((row) => [
+                safe(row.place ?? "—"),
+                `<button type="button" class="link" data-lifetime-person="${safe(row.id)}">${safe(row.name)}</button>`,
+                role(row.role),
+                safe(row.points),
+                safe(row.scored_days),
+              ]),
+            )}`;
+          return;
+        }
+
+        const back = '<button type="button" data-lifetime-back>العودة إلى الترتيب</button>';
+        if (!data) {
+          host.innerHTML = back + "<p>المستخدم غير متاح.</p>";
+          return;
+        }
+
+        const reading = summarizeReadings(data.readings);
+        const points = data.scores.reduce((sum, row) => sum + Number(row.points), 0);
+        const completed = data.tasks.filter((task) => task.completed_at).length;
+        host.innerHTML = `${back}<h2>${safe(data.name)}</h2>
+          <div class="ownerMetrics">${metric("إجمالي النقاط", points)}
+            ${metric("أيام القراءة المسجّلة", reading.days)}
+            ${metric("أثمان أحزاب مسجّلة", reading.eighths)}
+            ${metric("المهام الشخصية المنجزة", completed + " / " + data.tasks.length)}</div>
+          <h3>السور المقروءة</h3>
+          <p>يُحسب تكرار الآيات في السجلات المختلفة ضمن المجموع.</p>
+          ${table(["السورة", "مرات القراءة المسجّلة", "مجموع الآيات في المقاطع"],
+            reading.surahs.map((row) => [safe(row.name), safe(row.readings), safe(row.verses)]),
+          )}
+          <h3>المهام الشخصية</h3>
+          ${table(["المهمة", "تاريخ الإنشاء", "الحالة"],
+            data.tasks.map((task) => [
+              safe(task.title),
+              safe(when(task.created_at)),
+              task.completed_at ? "أُنجزت في " + safe(when(task.completed_at)) : "معلّقة",
+            ]),
+          )}
+          <details><summary>سجل النقاط حسب اليوم</summary>
+            ${table(["التاريخ", "النقاط"], data.scores.map((row) => [safe(row.day), safe(row.points)]))}
+          </details>`;
+      } catch {
+        if (version !== request || !host.isConnected) return;
+        host.innerHTML = '<p>تعذّر تحميل السجل التراكمي.</p><button type="button" data-lifetime-retry>إعادة المحاولة</button>';
+        host.querySelector("[data-lifetime-retry]").onclick = () => loadReport(subject);
+      }
+    }
+
+    host.onclick = (event) => {
+      const button = event.target.closest("button");
+      if (button?.dataset.lifetimePerson) loadReport(button.dataset.lifetimePerson);
+      if (button?.hasAttribute("data-lifetime-back")) loadReport();
+    };
+    loadReport();
+  }
+
   async function load(subject) {
     const version = ++revision;
     chart?.destroy();
     chart = undefined;
+    periodControl.closest("label").hidden = selected === "cumulative";
     controls.forEach((button) =>
       button.setAttribute(
         "aria-pressed",
         String(button.dataset.section === selected),
       ),
     );
+    const periodLabel = root.querySelector(".ownerHeading label");
+    if (periodLabel) periodLabel.hidden = selected === "lifetime";
+    if (selected === "lifetime") {
+      const host = document.createElement("section");
+      content.replaceChildren(host);
+      showLifetime(host);
+      return;
+    }
     content.innerHTML = "<p>جارٍ التحميل…</p>";
     try {
+      if (selected === "cumulative") {
+        const person = cumulativePerson;
+        const data = await unwrap(db.rpc("cumulative_statistics", {
+          subject: person?.id ?? null,
+        }));
+        if (version !== revision || !root.isConnected) return;
+        if (person) showCumulativePerson(person, data);
+        else {
+          cumulativePeople = data;
+          showCumulativePeople();
+        }
+        return;
+      }
       const section = subject
         ? "person"
         : selected === "focus" || selected === "feedback"
@@ -212,11 +363,18 @@ export function mountDashboard(root) {
   root.addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button) return;
-    const { section, person, offset: step, retry } = button.dataset;
+    const { section, person, offset: step, retry, cumulativePerson: personId, cumulativeBack } = button.dataset;
     if (section) {
       selected = section;
       search = "";
       offset = 0;
+      cumulativePerson = undefined;
+      load();
+    } else if (personId) {
+      cumulativePerson = cumulativePeople.find((entry) => entry.id === personId);
+      load();
+    } else if (cumulativeBack !== undefined) {
+      cumulativePerson = undefined;
       load();
     } else if (person) load(person);
     else if (step) {
@@ -231,7 +389,13 @@ export function mountDashboard(root) {
     offset = 0;
     load();
   });
-  root.querySelector("select").onchange = (event) => {
+  content.addEventListener("change", (event) => {
+    if (!event.target.matches("[data-cumulative-sort]")) return;
+    cumulativeSort = event.target.value;
+    showCumulativePeople();
+    content.querySelector("[data-cumulative-sort]").focus();
+  });
+  periodControl.onchange = (event) => {
     period = Number(event.target.value);
     offset = 0;
     load();

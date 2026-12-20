@@ -478,20 +478,81 @@ try {
   await as(3);
   assert(!(await personalRows(3)).some((r) => r.id === 1));
   await db.exec("reset role");
+  await db.exec(
+    readFileSync("supabase/migrations/016_dashboard.sql", "utf8"),
+  );
+  await db.exec(
+    readFileSync("supabase/migrations/017_personal_tasks.sql", "utf8"),
+  );
+  await db.exec(
+    readFileSync("supabase/migrations/20261220_lifetime_member_stats.sql", "utf8"),
+  );
+  const lifetime = async (subject = null) =>
+    (await db.query("select public.admin_lifetime_member_stats($1) x", [subject]))
+      .rows[0].x;
+  await db.query(
+    "insert into orema_private.checks(day,person,task,passage) values ('2000-01-01',$1,$2,'47:9-21')",
+    [id(3), q.id],
+  );
+  await db.exec("set role anon");
+  await assert.rejects(lifetime(), (error) => error.code === "42501");
+  for (const n of [2, 3, 4]) {
+    await as(n);
+    await assert.rejects(lifetime(), (error) => error.code === "42501");
+    await assert.rejects(lifetime(id(3)), (error) => error.code === "42501");
+  }
+  await as(3);
+  await db.query("select public.personal_tasks(operation => 'add', task_title => $1)", [
+    "Lifetime private task",
+  ]);
+  await as(1);
+  const candidates = await lifetime();
+  assert(!candidates.some((candidate) => candidate.id === id(1)));
+  assert(candidates.find((candidate) => candidate.id === id(3)).points >= 70);
+  assert.equal(await lifetime(id(1)), null);
+  const giftDetails = await lifetime(id(3));
+  assert(giftDetails.readings.some((reading) => reading.day === "2000-01-01" && reading.ref === "47:9-21"));
+  assert(giftDetails.tasks.some((task) => task.title === "Lifetime private task"));
+  assert(!(await lifetime(id(4))).tasks.some((task) => task.title === "Lifetime private task"));
+  await db.exec("reset role");
   const cleanup = readFileSync(
     "supabase/maintenance/review_legacy.sql",
     "utf8",
   );
-  await db.exec(cleanup);
+  const preview = async () => (await db.query(cleanup)).rows;
+  const report = await preview();
+  assert.equal(report.length, 9);
+  assert.match(
+    report.find((x) => x.candidate === "messages").outcome,
+    /^keep group/,
+  );
+  assert.match(
+    report.find((x) => x.candidate === "tasks").outcome,
+    /^empty group/,
+  );
+  const applyScript = readFileSync(
+    "supabase/maintenance/apply_legacy.sql",
+    "utf8",
+  );
+  await db.exec(applyScript);
   await db.exec(
     "select * from public.tasks;insert into public.daily_reviews(user_id) select id from public.profiles limit 1",
   );
-  const applyCleanup = cleanup.replace(
+  const applyCleanup = applyScript.replace(
     "constant boolean := false",
     "constant boolean := true",
   );
   await db.exec(applyCleanup);
   await db.exec(applyCleanup);
+  const after = await preview();
+  assert.equal(
+    after.find((x) => x.candidate === "tasks").outcome,
+    "already absent",
+  );
+  assert.match(
+    after.find((x) => x.candidate === "daily_reviews").outcome,
+    /^keep group/,
+  );
   assert.equal(
     (await db.query("select to_regclass('public.tasks') x")).rows[0].x,
     null,
