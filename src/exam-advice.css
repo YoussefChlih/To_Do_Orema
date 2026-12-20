@@ -1,28 +1,109 @@
 .examAdvice {
+  --advice-accent: #9b6625;
+  --advice-line: color-mix(in srgb, var(--advice-accent) 36%, var(--border));
   margin-block: 1rem;
-  padding: clamp(0.8rem, 3vw, 1.3rem);
-  border-block-start: 4px solid var(--accent, #a66c20);
+  padding: clamp(0.8rem, 3vw, 1.2rem);
+  border-color: var(--advice-line);
+  border-radius: 1.15rem;
   background: var(--surface);
 }
+.examAdviceHeader {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-end: 0.85rem;
+  padding: 0.65rem 0.7rem 0.85rem;
+  border-block-end: 1px solid var(--advice-line);
+}
+.examAdviceEmblem {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  color: var(--advice-accent);
+  background: var(--tint);
+  clip-path: polygon(
+    50% 0,
+    66% 16%,
+    84% 16%,
+    84% 34%,
+    100% 50%,
+    84% 66%,
+    84% 84%,
+    66% 84%,
+    50% 100%,
+    34% 84%,
+    16% 84%,
+    16% 66%,
+    0 50%,
+    16% 34%,
+    16% 16%,
+    34% 16%
+  );
+}
+.examAdviceEmblem::before {
+  content: "✦";
+  font-size: 1.2rem;
+}
 .examAdvice h2 {
-  margin: 0 0 0.85rem;
+  margin: 0;
   color: var(--ink);
-  font-size: 1.15rem;
+  font-size: clamp(1.05rem, 2.7vw, 1.3rem);
   line-height: 1.55;
 }
 .examAdvice details {
-  padding: 0.18rem 0.7rem;
-  border-radius: 0.6rem;
+  border: 1px solid var(--advice-line);
+  border-radius: 0.65rem;
   background: var(--surface-secondary);
 }
 .examAdvice details + details {
   margin-block-start: 0.5rem;
 }
 .examAdvice summary {
+  display: grid;
+  grid-template-columns: 1.8rem minmax(0, 1fr) 0.8rem;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 48px;
+  padding: 0.55rem 0.65rem;
   color: var(--ink);
   cursor: pointer;
   font-weight: 750;
-  padding-block: 0.65rem;
+  list-style: none;
+}
+.examAdvice summary::-webkit-details-marker {
+  display: none;
+}
+.examAdvice summary:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -3px;
+  border-radius: 0.6rem;
+}
+.examAdvice summary::after {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+  justify-self: center;
+}
+.examAdvice details[open] summary::after {
+  transform: rotate(135deg);
+}
+.examAdviceNumber {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--advice-line);
+  border-radius: 0.35rem;
+  background: var(--tint);
+  font-size: 0.82rem;
+}
+.examAdviceText {
+  padding: 0 0.75rem 0.6rem;
 }
 .examAdvice p {
   margin: 0.4rem 0 0.75rem;
@@ -32,9 +113,10 @@
   font-weight: 700;
 }
 .examAdvice blockquote {
-  margin: 0.5rem 0 0.8rem;
+  margin: 0.5rem 0 0.3rem;
   padding: 0.6rem 0.8rem;
-  border-inline-start: 3px solid var(--ink);
+  border-inline-start: 3px solid var(--advice-accent);
+  border-radius: 0.35rem;
   background: var(--tint);
   line-height: 1.85;
 }
@@ -47,11 +129,28 @@
   margin: 0.8rem 0 0;
   color: var(--ink);
 }
+[data-theme="dark"] .examAdvice {
+  --advice-accent: #e6b569;
+}
 [data-style="flower"] .examAdvice {
-  border-block-start-color: var(--ink);
-  border-radius: var(--radius);
+  --advice-accent: var(--ink);
+  border-radius: 1.65rem;
+}
+[data-style="flower"] .examAdviceEmblem {
+  border-radius: 50% 50% 44% 44%;
+  clip-path: none;
+}
+[data-style="flower"] .examAdviceEmblem::before {
+  content: "✿";
 }
 [data-style="flower"] .examAdvice details {
   background: var(--tint);
   border-radius: 1rem;
+}
+[data-style="flower"] .examAdviceNumber {
+  border-radius: 50%;
+  background: var(--surface);
+}
+[data-style="flower"] .examAdvice blockquote {
+  background: var(--surface);
 }
